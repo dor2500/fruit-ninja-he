@@ -22,6 +22,9 @@ PATCHES = [
     ("InterstitialsController::CanShowInterstitial",  0x2089138, 0xA9BE57FE, (MOV_W0_0, RET)),
     ("AdManager::TryShowInterstitialAd",              0x207AA20, 0xF81D0FFE, (MOV_W0_0, RET)),
     ("AdPlacement::ShowInterstitial",                 0x20895C4, 0xA9BE57FE, (MOV_W0_0, RET)),
+    ("CrossPromoManager::get_IsEnabled",              0x1C1E4B8, 0xA9BF4FFE, (MOV_W0_0, RET)),
+    ("MiniEventManager::CheckIfEventIsActive",        0x1D78040, 0xD10143FF, (MOV_W0_0, RET)),
+    ("DlcLandingOfferManager::RevealAfterLoading",    0x1C61D6C, 0xA9BE57FE, (MOV_W0_0, RET)),
 ]
 
 

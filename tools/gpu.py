@@ -48,13 +48,13 @@ FRUITS = {
 # dark spot in them, and other variants of these fruits still use them
 KEEP = {(2, 3, 0), (3, 2, 1)}
 
-# hardware kind per fruit: gpu, cpu, ram, ssd, cooler
+# hardware & tech kind per fruit: gpu, cpu, ram, ssd, cooler, mobo, psu, sbc, sam
 HW_KIND = {
     "Watermelon":   "gpu",
     "Dragon":       "gpu",
     "Mango":        "gpu",
     "Orange":       "gpu",
-    "Passionfruit": "gpu",
+    "Passionfruit": "sam",
     "Lemon":        "cpu",
     "AppleGreen":   "cpu",
     "Peach":        "cpu",
@@ -63,10 +63,10 @@ HW_KIND = {
     "Strawberry":   "ram",
     "Plum":         "ssd",
     "Kiwifruit":    "ssd",
-    "Lime":         "ssd",
-    "Coconut":      "cooler",
+    "Lime":         "sbc",
+    "Coconut":      "psu",
     "AppleRed":     "cooler",
-    "Pear":         "cooler",
+    "Pear":         "mobo",
 }
 
 HW_RATIO = {
@@ -75,6 +75,10 @@ HW_RATIO = {
     "ram":    (1.15, 0.30, 0.09),
     "ssd":    (1.05, 0.28, 0.08),
     "cooler": (0.82, 0.82, 0.24),
+    "mobo":   (0.88, 0.84, 0.16),
+    "psu":    (0.86, 0.76, 0.42),
+    "sbc":    (0.92, 0.62, 0.14),
+    "sam":    (0.84, 0.84, 0.26),
 }
 
 # regions inside a slot (x0, y0, x1, y1), image coordinates
@@ -405,12 +409,197 @@ def paint_cooler_slot(scheme, rng):
     return im.resize((SLOT, SLOT), Image.LANCZOS)
 
 
+def draw_sam_portrait(w: int, h: int) -> Image.Image:
+    """Draw a stylized cartoon portrait of Sam Altman (hair, glasses, suit/tee, OpenAI badge)."""
+    im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    cx, cy = w // 2, h // 2
+    s = min(w, h) / 256.0
+    # Background tech halo
+    d.ellipse((cx - 118*s, cy - 118*s, cx + 118*s, cy + 118*s), fill=(20, 32, 52, 255), outline=(16, 163, 127, 255), width=max(3, int(6*s)))
+    # Shoulders / dark blazer & grey tee
+    d.chord((cx - 102*s, cy + 36*s, cx + 102*s, cy + 150*s), 180, 360, fill=(34, 38, 48, 255))
+    d.polygon([(cx - 28*s, cy + 52*s), (cx + 28*s, cy + 52*s), (cx + 16*s, cy + 118*s), (cx - 16*s, cy + 118*s)], fill=(195, 200, 210, 255))
+    # Neck
+    d.rectangle((cx - 20*s, cy + 20*s, cx + 20*s, cy + 62*s), fill=(228, 186, 154, 255))
+    # Head
+    d.ellipse((cx - 56*s, cy - 78*s, cx + 56*s, cy + 44*s), fill=(240, 198, 166, 255), outline=(190, 145, 115, 255), width=max(1, int(2*s)))
+    # Ears
+    d.ellipse((cx - 64*s, cy - 26*s, cx - 48*s, cy + 4*s), fill=(230, 185, 152, 255))
+    d.ellipse((cx + 48*s, cy - 26*s, cx + 64*s, cy + 4*s), fill=(230, 185, 152, 255))
+    # Short swept brown hair
+    d.chord((cx - 60*s, cy - 90*s, cx + 60*s, cy - 16*s), 185, 355, fill=(78, 56, 42, 255))
+    d.polygon([(cx - 56*s, cy - 42*s), (cx - 42*s, cy - 82*s), (cx + 20*s, cy - 88*s), (cx + 54*s, cy - 48*s), (cx + 28*s, cy - 58*s), (cx - 24*s, cy - 56*s)], fill=(78, 56, 42, 255))
+    # Eyebrows
+    d.line((cx - 38*s, cy - 34*s, cx - 14*s, cy - 36*s), fill=(62, 44, 32, 255), width=max(2, int(4*s)))
+    d.line((cx + 14*s, cy - 36*s, cx + 38*s, cy - 34*s), fill=(62, 44, 32, 255), width=max(2, int(4*s)))
+    # Eyes (blue-grey)
+    for ex in (cx - 24*s, cx + 24*s):
+        d.ellipse((ex - 9*s, cy - 24*s, ex + 9*s, cy - 10*s), fill=(255, 255, 255, 255))
+        d.ellipse((ex - 5*s, cy - 22*s, ex + 5*s, cy - 12*s), fill=(65, 115, 155, 255))
+        d.ellipse((ex - 2*s, cy - 19*s, ex + 2*s, cy - 15*s), fill=(20, 20, 25, 255))
+    # Signature thin glasses
+    gw = max(2, int(3*s))
+    d.rounded_rectangle((cx - 42*s, cy - 28*s, cx - 6*s, cy - 4*s), radius=int(6*s), outline=(45, 48, 56, 255), width=gw)
+    d.rounded_rectangle((cx + 6*s, cy - 28*s, cx + 42*s, cy - 4*s), radius=int(6*s), outline=(45, 48, 56, 255), width=gw)
+    d.line((cx - 6*s, cy - 18*s, cx + 6*s, cy - 18*s), fill=(45, 48, 56, 255), width=gw)
+    # Nose & friendly smirk
+    d.line((cx, cy - 14*s, cx - 3*s, cy + 6*s, cx + 5*s, cy + 8*s), fill=(195, 148, 118, 255), width=max(1, int(2*s)))
+    d.arc((cx - 20*s, cy + 10*s, cx + 20*s, cy + 28*s), 15, 165, fill=(165, 92, 82, 255), width=max(2, int(3*s)))
+    # OpenAI-style emerald hexagon badge on chest
+    bx, by = cx + 42*s, cy + 78*s
+    d.regular_polygon((bx, by, 14*s), n_sides=6, fill=(16, 163, 127, 255), outline=(255, 255, 255, 255))
+    return im
+
+
+def paint_sam_slot(scheme, rng):
+    """Sam Altman sliceable character: portrait front/back, glowing AI neural core cut."""
+    W = SLOT * S
+    im = Image.new("RGB", (W, W), (18, 28, 46))
+    d = ImageDraw.Draw(im)
+
+    def box(r):
+        return tuple(v * S for v in r)
+
+    portrait = draw_sam_portrait(200, 200)
+    for reg in (R_FRONT, R_BACK):
+        x0, y0, x1, y1 = box(reg)
+        d.rectangle((x0, y0, x1, y1), fill=(18, 28, 46))
+        ph = y1 - y0 - 8
+        p_res = portrait.resize((ph, ph), Image.LANCZOS)
+        im.paste(p_res, ((x0 + x1 - ph) // 2, y0 + 4), p_res)
+        d.rectangle((x0, y0, x1 - 1, y1 - 1), outline=(16, 163, 127), width=4)
+
+    # cut cross-section: glowing AI neural core
+    x0, y0, x1, y1 = box(R_CUT)
+    d.rectangle((x0, y0, x1, y1), fill=(14, 24, 38))
+    cx, cy = (x0 + x1) // 2, (y0 + y1) // 2
+    for rad, col in ((78, (16, 163, 127)), (54, (40, 220, 175)), (28, (220, 255, 245))):
+        d.ellipse((cx - rad, cy - rad, cx + rad, cy + rad), fill=col)
+
+    for reg in (R_TOP, R_BOTTOM, R_BRACKET, R_VENT):
+        x0, y0, x1, y1 = box(reg)
+        d.rectangle((x0, y0, x1, y1), fill=(16, 163, 127))
+    return im.resize((SLOT, SLOT), Image.LANCZOS)
+
+
+def paint_mobo_slot(scheme, rng):
+    """Mini-ITX Motherboard: PCB, CPU socket, VRM heatsinks, PCIe x16 slot, RAM slots."""
+    shroud, accent, pcb = scheme
+    W = SLOT * S
+    im = Image.new("RGB", (W, W), (0, 0, 0))
+    d = ImageDraw.Draw(im)
+
+    def box(r):
+        return tuple(v * S for v in r)
+
+    x0, y0, x1, y1 = box(R_FRONT)
+    d.rectangle((x0, y0, x1, y1), fill=(26, 28, 34), outline=accent, width=4)
+    # VRM heatsinks
+    d.rectangle((x0 + 20, y0 + 16, x0 + 90, y1 - 36), fill=(64, 68, 76), outline=accent, width=2)
+    d.rectangle((x0 + 100, y0 + 14, x0 + 280, y0 + 48), fill=(64, 68, 76), outline=accent, width=2)
+    # CPU Socket
+    d.rectangle((x0 + 130, y0 + 62, x0 + 250, y1 - 44), fill=(185, 190, 198), outline=(90, 94, 100), width=4)
+    # Dual RAM slots
+    for rx in (x0 + 290, x0 + 322):
+        d.rectangle((rx, y0 + 24, rx + 18, y1 - 32), fill=(18, 18, 22), outline=accent, width=2)
+    # PCIe x16 reinforced slot
+    d.rectangle((x0 + 110, y1 - 28, x1 - 40, y1 - 10), fill=(190, 195, 205), outline=(40, 42, 48), width=2)
+
+    x0, y0, x1, y1 = box(R_BACK)
+    d.rectangle((x0, y0, x1, y1), fill=pcb)
+    for x in range(x0 + 20, x1 - 20, 20):
+        d.line((x, y0 + 8, x + 24, y1 - 8), fill=shade(pcb, 1.4), width=2)
+
+    x0, y0, x1, y1 = box(R_CUT)
+    d.rectangle((x0, y0, x1, y1), fill=pcb)
+    d.rectangle((x0, y0 + 24, x1, y1 - 24), fill=(195, 145, 55))
+
+    for reg in (R_TOP, R_BOTTOM, R_BRACKET, R_VENT):
+        x0, y0, x1, y1 = box(reg)
+        d.rectangle((x0, y0, x1, y1), fill=(48, 52, 60))
+        d.rectangle((x0 + 10, y0 + 12, x1 - 10, y1 - 12), fill=accent)
+    return im.resize((SLOT, SLOT), Image.LANCZOS)
+
+
+def paint_psu_slot(scheme, rng):
+    """Modular 1600W PSU: fan grille front, modular sockets back, copper coils cut."""
+    shroud, accent, pcb = scheme
+    W = SLOT * S
+    im = Image.new("RGB", (W, W), (0, 0, 0))
+    d = ImageDraw.Draw(im)
+
+    def box(r):
+        return tuple(v * S for v in r)
+
+    x0, y0, x1, y1 = box(R_FRONT)
+    d.rectangle((x0, y0, x1, y1), fill=(24, 26, 30), outline=accent, width=4)
+    draw_fan(d, (x0 + x1) / 2, (y0 + y1) / 2, (y1 - y0) * 0.43, accent, rng)
+    for y in range(y0 + 16, y1 - 16, 16):
+        d.line((x0 + 120, y, x1 - 120, y), fill=(120, 124, 132), width=3)
+
+    x0, y0, x1, y1 = box(R_BACK)
+    d.rectangle((x0, y0, x1, y1), fill=(28, 30, 36))
+    for i in range(6):
+        px = x0 + 36 + i * 74
+        d.rectangle((px, y0 + 24, px + 54, y1 - 24), fill=(14, 14, 18), outline=accent, width=3)
+
+    x0, y0, x1, y1 = box(R_CUT)
+    d.rectangle((x0, y0, x1, y1), fill=(36, 38, 44))
+    for cx in (x0 + 80, x0 + 160, x0 + 240):
+        d.ellipse((cx - 34, (y0 + y1) // 2 - 34, cx + 34, (y0 + y1) // 2 + 34), fill=(195, 115, 45), outline=(235, 165, 70), width=6)
+
+    for reg in (R_TOP, R_BOTTOM, R_BRACKET, R_VENT):
+        x0, y0, x1, y1 = box(reg)
+        d.rectangle((x0, y0, x1, y1), fill=(28, 30, 36))
+        d.rectangle((x0 + 12, y0 + 10, x1 - 12, y1 - 10), fill=accent)
+    return im.resize((SLOT, SLOT), Image.LANCZOS)
+
+
+def paint_sbc_slot(scheme, rng):
+    """Single-Board Computer (Raspberry Pi style): green PCB, GPIO header, SoC, USB/Ethernet."""
+    shroud, accent, pcb = scheme
+    W = SLOT * S
+    im = Image.new("RGB", (W, W), (0, 0, 0))
+    d = ImageDraw.Draw(im)
+
+    def box(r):
+        return tuple(v * S for v in r)
+
+    x0, y0, x1, y1 = box(R_FRONT)
+    d.rectangle((x0, y0, x1, y1), fill=(20, 125, 58), outline=(235, 195, 65), width=4)
+    # 40-pin GPIO header
+    for gx in range(x0 + 28, x0 + 280, 12):
+        d.rectangle((gx, y0 + 12, gx + 6, y0 + 24), fill=(235, 195, 65))
+        d.rectangle((gx, y0 + 28, gx + 6, y0 + 40), fill=(235, 195, 65))
+    # Broadcom SoC
+    d.rectangle((x0 + 150, y0 + 70, x0 + 240, y0 + 150), fill=(185, 190, 198), outline=(50, 52, 58), width=3)
+    # USB & Ethernet ports on right
+    d.rectangle((x1 - 78, y0 + 20, x1 - 10, y0 + 82), fill=(195, 200, 208), outline=(70, 74, 80), width=3)
+    d.rectangle((x1 - 78, y0 + 100, x1 - 10, y1 - 18), fill=(195, 200, 208), outline=(70, 74, 80), width=3)
+
+    x0, y0, x1, y1 = box(R_BACK)
+    d.rectangle((x0, y0, x1, y1), fill=(16, 98, 46))
+    x0, y0, x1, y1 = box(R_CUT)
+    d.rectangle((x0, y0, x1, y1), fill=(20, 125, 58))
+    d.rectangle((x0, y0 + 60, x1, y1 - 60), fill=(195, 145, 55))
+
+    for reg in (R_TOP, R_BOTTOM, R_BRACKET, R_VENT):
+        x0, y0, x1, y1 = box(reg)
+        d.rectangle((x0, y0, x1, y1), fill=(20, 125, 58))
+    return im.resize((SLOT, SLOT), Image.LANCZOS)
+
+
 PAINTERS = {
     "gpu": paint_slot,
     "cpu": paint_cpu_slot,
     "ram": paint_ram_slot,
     "ssd": paint_ssd_slot,
     "cooler": paint_cooler_slot,
+    "mobo": paint_mobo_slot,
+    "psu": paint_psu_slot,
+    "sbc": paint_sbc_slot,
+    "sam": paint_sam_slot,
 }
 
 
@@ -617,6 +806,17 @@ def apply(env, log=print):
     atlas = paint_atlas(t.image)
     t.set_image(atlas, target_format=45, mipmap_count=t.m_MipCount)  # ETC2_RGB
     t.save()
+
+    # Replace Sensei dialogue/avatar portraits with Sam Altman
+    sam_count = 0
+    for o in env.objects:
+        if o.type.name == "Texture2D" and o.peek_name() in ("DialogueSensei01", "DialogueSensei03", "AvatarSensei"):
+            st = o.read()
+            sam_im = draw_sam_portrait(st.m_Width, st.m_Height)
+            st.set_image(sam_im, target_format=st.m_TextureFormat, mipmap_count=st.m_MipCount)
+            st.save()
+            sam_count += 1
+    log(f"  Sam Altman Sensei portraits replaced: {sam_count}")
 
     done = 0
     for fruit, items in groups.items():

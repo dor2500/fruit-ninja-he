@@ -17,6 +17,7 @@ import UnityPy
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rtlpatch
 import propatch
+import ttspatch
 import gpu
 import rebrand
 import universal
@@ -94,7 +95,7 @@ def load_he(name):
     return he
 
 
-def patch_pack(datapack_in, datapack_out):
+def patch_pack(datapack_in, datapack_out, res_in=None, res_out=None):
     env = UnityPy.load(datapack_in)
     he_main, he_ev = load_he("main"), load_he("events")
     if REBRAND:
@@ -123,6 +124,9 @@ def patch_pack(datapack_in, datapack_out):
     if REBRAND:
         print("rebrand: logo...")
         assert rebrand.apply_logos(env) == 3
+    if res_in and res_out and os.environ.get("TTS", "1") == "1":
+        res_bytes, _ = ttspatch.apply(env, open(res_in, "rb").read())
+        open(res_out, "wb").write(res_bytes)
     bundle = list(env.files.values())[0]
     open(datapack_out, "wb").write(bundle.save(packer="original"))
 
@@ -151,11 +155,14 @@ def main():
     os.makedirs(TMP, exist_ok=True)
     pack = os.path.join(SRC, "split_UnityDataAssetPack.apk")
     dp_in = os.path.join(TMP, "datapack.unity3d")
-    with zipfile.ZipFile(pack) as z, open(dp_in, "wb") as f:
-        f.write(z.read("assets/bin/Data/datapack.unity3d"))
+    res_in = os.path.join(TMP, "resources.resource")
+    with zipfile.ZipFile(pack) as z:
+        open(dp_in, "wb").write(z.read("assets/bin/Data/datapack.unity3d"))
+        open(res_in, "wb").write(z.read("assets/bin/Data/resources.resource"))
     dp_out = os.path.join(TMP, "datapack_he.unity3d")
+    res_out = os.path.join(TMP, "resources_he.resource")
     print("patching datapack...")
-    patch_pack(dp_in, dp_out)
+    patch_pack(dp_in, dp_out, res_in, res_out)
     # base requires a density split this APKMirror set doesn't ship: drop that requirement
     with zipfile.ZipFile(os.path.join(SRC, "base.apk")) as z:
         man = bytearray(z.read("AndroidManifest.xml"))
@@ -191,9 +198,12 @@ def main():
             open(os.path.join(TMP, "data_in.unity3d"), "wb").write(z.read(dname))
         rebrand.patch_base_data(os.path.join(TMP, "data_in.unity3d"), os.path.join(TMP, "data.unity3d"))
         base_rep[dname] = os.path.join(TMP, "data.unity3d")
+    pack_rep = {"assets/bin/Data/datapack.unity3d": dp_out}
+    if os.path.exists(res_out):
+        pack_rep["assets/bin/Data/resources.resource"] = res_out
     for name, rep in [("base.apk", base_rep),
                       ("split_config.arm64_v8a.apk", {so_name: so_out}),
-                      ("split_UnityDataAssetPack.apk", {"assets/bin/Data/datapack.unity3d": dp_out})]:
+                      ("split_UnityDataAssetPack.apk", pack_rep)]:
         print("packing", name)
         u = os.path.join(TMP, name + ".unsigned")
         rezip(os.path.join(SRC, name), u, rep)
