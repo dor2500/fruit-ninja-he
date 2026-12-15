@@ -1,0 +1,8 @@
+build/
+build_test/
+*.jks
+keypass.txt
+*.apk
+*.idsig
+__pycache__/
+*.pyc

@@ -1,0 +1,470 @@
+"""Turn the classic fruits into graphics cards.
+
+Every classic fruit is drawn from FruitAtlas (2048x1024, a 4x4 grid of
+512x256 cells, one per fruit: skin on the left half, cut face on the right).
+This module
+  * paints an original graphics-card texture (shroud with fans, backplate,
+    cut cross-section, RGB strip, PCIe contacts, I/O bracket) into a 256x256
+    slot of each fruit's cell, in colors that echo the fruit,
+  * replaces the fruit's whole / half / outline meshes with a card-shaped box,
+    sized from the original mesh and cut along the same axis as the original
+    halves, so the game's slicing still lines up.
+All art is drawn here procedurally: no logos, no brand names.
+"""
+import math
+import random
+import struct
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
+from UnityPy.helpers.MeshHelper import MeshHandler
+
+ATLAS = "FruitAtlas"
+AW, AH = 2048, 1024
+SLOT = 256
+
+# name -> (cell column, cell row from the top, slot column in the cell, scheme)
+# scheme: shroud, accent, pcb
+FRUITS = {
+    "Watermelon":   (0, 0, 0, ((34, 36, 40), (70, 230, 100), (20, 110, 55))),
+    "Plum":         (1, 0, 0, ((70, 34, 92), (205, 130, 255), (25, 25, 30))),
+    "Lemon":        (2, 0, 0, ((242, 214, 50), (40, 40, 44), (25, 25, 30))),
+    "Pineapple":    (3, 0, 0, ((205, 165, 45), (255, 244, 140), (20, 95, 50))),
+    "AppleGreen":   (0, 1, 0, ((125, 200, 65), (235, 255, 205), (25, 25, 30))),
+    "Banana":       (1, 1, 0, ((250, 222, 70), (70, 55, 25), (20, 100, 55))),
+    "Pear":         (2, 1, 0, ((172, 192, 75), (95, 72, 30), (20, 100, 55))),
+    "Dragon":       (3, 1, 0, ((232, 45, 145), (130, 255, 130), (25, 25, 30))),
+    "Orange":       (0, 2, 0, ((246, 132, 24), (42, 42, 46), (20, 100, 55))),
+    "Kiwifruit":    (1, 2, 0, ((112, 82, 44), (145, 225, 65), (20, 100, 55))),
+    "Coconut":      (2, 2, 0, ((92, 62, 42), (242, 238, 228), (25, 25, 30))),
+    "Passionfruit": (3, 2, 0, ((92, 42, 112), (252, 212, 64), (20, 100, 55))),
+    "Lime":         (0, 3, 0, ((62, 172, 62), (22, 62, 22), (25, 25, 30))),
+    "Mango":        (1, 3, 0, ((250, 152, 42), (232, 62, 42), (20, 100, 55))),
+    "Strawberry":   (1, 3, 1, ((212, 32, 44), (255, 240, 205), (20, 100, 55))),
+    "AppleRed":     (2, 3, 1, ((182, 22, 32), (255, 205, 64), (25, 25, 30))),
+    "Peach":        (3, 3, 0, ((250, 172, 142), (255, 242, 222), (20, 100, 55))),
+}
+# 256x256 columns that keep their original pixels: the outline meshes sample a
+# dark spot in them, and other variants of these fruits still use them
+KEEP = {(2, 3, 0), (3, 2, 1)}
+
+# regions inside a slot (x0, y0, x1, y1), image coordinates
+R_FRONT = (0, 0, 256, 100)
+R_BACK = (0, 100, 256, 160)
+R_CUT = (0, 160, 160, 256)
+R_TOP = (160, 160, 256, 184)
+R_BOTTOM = (160, 184, 256, 208)
+R_BRACKET = (160, 208, 256, 232)
+R_VENT = (160, 232, 256, 256)
+
+S = 2  # draw at 2x, then downsample
+
+
+def shade(c, f):
+    return tuple(max(0, min(255, int(v * f))) for v in c)
+
+
+def mix(a, b, t):
+    return tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3))
+
+
+def draw_fan(d, cx, cy, r, accent, rng):
+    d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(18, 18, 20))
+    d.ellipse((cx - r * 0.93, cy - r * 0.93, cx + r * 0.93, cy + r * 0.93), fill=(44, 46, 50))
+    n = rng.choice((7, 9, 11))
+    a0 = rng.random() * math.tau
+    for i in range(n):
+        a = a0 + i * math.tau / n
+        pts = []
+        for t in np.linspace(0, 1, 6):
+            rr = r * (0.3 + 0.6 * t)
+            aa = a + 0.9 * t
+            pts.append((cx + rr * math.cos(aa), cy + rr * math.sin(aa)))
+        for t in np.linspace(1, 0, 6):
+            rr = r * (0.3 + 0.6 * t)
+            aa = a + 0.9 * t + 0.42 - 0.12 * t
+            pts.append((cx + rr * math.cos(aa), cy + rr * math.sin(aa)))
+        d.polygon(pts, fill=(92, 96, 104), outline=(60, 62, 68))
+    d.ellipse((cx - r * 0.32, cy - r * 0.32, cx + r * 0.32, cy + r * 0.32), fill=(26, 26, 30))
+    d.ellipse((cx - r * 0.2, cy - r * 0.2, cx + r * 0.2, cy + r * 0.2), fill=accent)
+    d.ellipse((cx - r, cy - r, cx + r, cy + r), outline=accent, width=max(2, int(r * 0.06)))
+
+
+def paint_slot(scheme, rng):
+    shroud, accent, pcb = scheme
+    W = SLOT * S
+    im = Image.new("RGB", (W, W), (0, 0, 0))
+    d = ImageDraw.Draw(im)
+
+    def box(r):
+        return tuple(v * S for v in r)
+
+    # front: shroud with fans
+    x0, y0, x1, y1 = box(R_FRONT)
+    for y in range(y0, y1):
+        d.line((x0, y, x1, y), fill=shade(shroud, 1.12 - 0.3 * (y - y0) / (y1 - y0)))
+    for k in range(3):  # angular accent cuts
+        x = x0 + (k + 0.6) * (x1 - x0) / 3.2
+        d.polygon([(x, y0), (x + 26, y0), (x - 30, y1), (x - 56, y1)], fill=shade(shroud, 0.8))
+    d.rectangle((x0, y0, x1 - 1, y0 + 6), fill=accent)
+    nf = 3 if rng.random() < 0.6 else 2
+    r = (y1 - y0) * 0.36
+    for i in range(nf):
+        cx = x0 + (i + 0.5) * (x1 - x0) / nf
+        draw_fan(d, cx, (y0 + y1) / 2 + 4, r, accent, rng)
+    d.rectangle((x0, y0, x1 - 1, y1 - 1), outline=shade(shroud, 0.45), width=4)
+
+    # back: backplate
+    x0, y0, x1, y1 = box(R_BACK)
+    base = mix(shade(shroud, 0.35), (40, 42, 46), 0.6)
+    d.rectangle((x0, y0, x1, y1), fill=base)
+    for y in range(y0, y1, 3):
+        d.line((x0, y, x1, y), fill=shade(base, 1.08 if (y // 3) % 2 else 0.95))
+    d.rectangle((x0 + 60, y0 + 22, x1 - 60, y1 - 22), outline=shade(accent, 0.8), width=3)
+    for i in range(0, 9):
+        d.line((x0 + 80 + i * 40, y0 + 34, x0 + 60 + i * 40, y1 - 34), fill=shade(base, 0.7), width=6)
+    for sx, sy in ((x0 + 18, y0 + 18), (x1 - 18, y0 + 18), (x0 + 18, y1 - 18), (x1 - 18, y1 - 18)):
+        d.ellipse((sx - 7, sy - 7, sx + 7, sy + 7), fill=(150, 152, 158), outline=(60, 60, 64), width=2)
+
+    # cut cross-section: shroud / fins and heat pipes / PCB / backplate (top to bottom)
+    x0, y0, x1, y1 = box(R_CUT)
+    h = y1 - y0
+    b1, b2, b3 = y0 + int(h * 0.16), y0 + int(h * 0.64), y0 + int(h * 0.80)
+    d.rectangle((x0, y0, x1, b1), fill=shroud)
+    d.rectangle((x0, y0, x1, y0 + 5), fill=accent)
+    d.rectangle((x0, b1, x1, b2), fill=(196, 200, 206))
+    for x in range(x0, x1, 9):
+        d.line((x, b1, x, b2), fill=(120, 124, 132), width=3)
+    for i in range(4):
+        cx, cy = x0 + (i + 0.5) * (x1 - x0) / 4, (b1 + b2) / 2 + (10 if i % 2 else -10)
+        d.ellipse((cx - 15, cy - 15, cx + 15, cy + 15), fill=(190, 105, 50), outline=(120, 60, 25), width=4)
+    d.rectangle((x0, b2, x1, b3), fill=pcb)
+    d.rectangle((x0 + 90, b2 + 3, x0 + 210, b3 - 3), fill=(30, 30, 34))
+    d.rectangle((x0 + 120, b2 + 8, x0 + 180, b3 - 8), fill=(170, 172, 178))
+    for x in range(x0 + 10, x1 - 10, 22):
+        if not (x0 + 85 < x < x0 + 215):
+            d.rectangle((x, b2 + 6, x + 12, b3 - 6), fill=(25, 25, 28))
+    d.rectangle((x0, b3, x1, y1), fill=mix(shade(shroud, 0.35), (40, 42, 46), 0.6))
+
+    # top edge: RGB strip
+    x0, y0, x1, y1 = box(R_TOP)
+    d.rectangle((x0, y0, x1, y1), fill=shade(shroud, 0.7))
+    for x in range(x0 + 6, x1 - 6):
+        t = (x - x0) / (x1 - x0)
+        c = tuple(int(127 + 127 * math.sin(math.tau * (t + k / 3))) for k in range(3))
+        d.line((x, y0 + 14, x, y1 - 14), fill=mix(c, accent, 0.35))
+
+    # bottom edge: PCB with gold contacts
+    x0, y0, x1, y1 = box(R_BOTTOM)
+    d.rectangle((x0, y0, x1, y1), fill=pcb)
+    for x in range(x0 + 8, x1 - 8, 8):
+        d.rectangle((x, y0 + 10, x + 4, y1 - 10), fill=(232, 190, 70))
+
+    # bracket end: I/O plate
+    x0, y0, x1, y1 = box(R_BRACKET)
+    d.rectangle((x0, y0, x1, y1), fill=(176, 180, 186))
+    for i, w in enumerate((30, 30, 30, 22)):
+        px = x0 + 12 + i * 44
+        d.rectangle((px, y0 + 14, px + w, y1 - 14), fill=(28, 28, 32), outline=(90, 92, 98), width=2)
+
+    # vent end
+    x0, y0, x1, y1 = box(R_VENT)
+    d.rectangle((x0, y0, x1, y1), fill=shade(shroud, 0.8))
+    for x in range(x0 + 10, x1 - 10, 16):
+        d.rectangle((x, y0 + 10, x + 8, y1 - 10), fill=(20, 20, 24))
+
+    return im.resize((SLOT, SLOT), Image.LANCZOS)
+
+
+def paint_chunks(scheme, rng):
+    """Right half of a cell: board chunks (jiblets and pieces sample it)."""
+    shroud, accent, pcb = scheme
+    W = SLOT * S
+    im = Image.new("RGB", (W, W), pcb)
+    d = ImageDraw.Draw(im)
+    for _ in range(60):
+        x, y = rng.randrange(W), rng.randrange(W)
+        d.line((x, y, x + rng.randrange(-120, 120), y), fill=(200, 170, 70), width=4)
+        d.line((x, y, x, y + rng.randrange(-120, 120)), fill=(200, 170, 70), width=4)
+    for _ in range(14):
+        w, h = rng.randrange(30, 110), rng.randrange(30, 110)
+        x, y = rng.randrange(W - w), rng.randrange(W - h)
+        d.rectangle((x, y, x + w, y + h), fill=(24, 24, 28), outline=(80, 80, 88), width=3)
+    d.rectangle((W * 0.3, W * 0.3, W * 0.7, W * 0.7), fill=(30, 30, 34), outline=accent, width=6)
+    d.rectangle((W * 0.38, W * 0.38, W * 0.62, W * 0.62), fill=(175, 178, 184))
+    return im.resize((SLOT, SLOT), Image.LANCZOS)
+
+
+def slot_origin(col, row, half):
+    return col * 512 + half * 256, row * 256
+
+
+def paint_atlas(orig):
+    atlas = orig.convert("RGB").copy()
+    rng = random.Random(2026)
+    for name, (col, row, half, scheme) in FRUITS.items():
+        x, y = slot_origin(col, row, half)
+        atlas.paste(paint_slot(scheme, rng), (x, y))
+    for name, (col, row, half, scheme) in FRUITS.items():
+        other = 1 - half
+        if (col, row, other) in KEEP or any(v[:3] == (col, row, other) for v in FRUITS.values()):
+            continue
+        x, y = slot_origin(col, row, other)
+        atlas.paste(paint_chunks(scheme, rng), (x, y))
+    return atlas
+
+
+# ---------------------------------------------------------------- meshes
+
+def region_uv(slot_xy, reg, inset=2):
+    sx, sy = slot_xy
+    x0, y0, x1, y1 = reg
+    u0, u1 = (sx + x0 + inset) / AW, (sx + x1 - inset) / AW
+    v0, v1 = 1 - (sy + y1 - inset) / AH, 1 - (sy + y0 + inset) / AH
+    return u0, v0, u1, v1
+
+
+def card_faces(lo, hi, axes, uvs, cut_side=None):
+    """Box from lo to hi (3-vectors). axes = (a, b, c): length, height, thickness.
+    Returns a list of quads: (4 corners, normal, 4 uvs)."""
+    a, b, c = axes
+    quads = []
+
+    def corner(av, bv, cv):
+        p = [0.0, 0.0, 0.0]
+        p[a], p[b], p[c] = av, bv, cv
+        return p
+
+    def quad(fixed_axis, side, reg_uv, along_u, along_v):
+        # along_u / along_v: (axis, flip) mapped to the uv rectangle
+        u0, v0, u1, v1 = reg_uv
+        n = [0.0, 0.0, 0.0]
+        n[fixed_axis] = 1.0 if side else -1.0
+        val = hi[fixed_axis] if side else lo[fixed_axis]
+        pts, tex = [], []
+        for su, sv in ((0, 0), (1, 0), (1, 1), (0, 1)):
+            p = [0.0, 0.0, 0.0]
+            p[fixed_axis] = val
+            au, fu = along_u
+            av_, fv = along_v
+            p[au] = (hi[au] if su else lo[au]) if not fu else (lo[au] if su else hi[au])
+            p[av_] = (hi[av_] if sv else lo[av_]) if not fv else (lo[av_] if sv else hi[av_])
+            pts.append(p)
+            tex.append((u0 + (u1 - u0) * su, v0 + (v1 - v0) * sv))
+        quads.append((pts, n, tex))
+
+    quad(c, True, uvs["front"], (a, False), (b, False))
+    quad(c, False, uvs["back"], (a, True), (b, False))
+    quad(b, True, uvs["top"], (a, False), (c, False))
+    quad(b, False, uvs["bottom"], (a, False), (c, False))
+    for side in (True, False):
+        if cut_side is not None and side == cut_side:
+            quad(a, side, uvs["cut"], (b, False), (c, False))
+        else:
+            quad(a, side, uvs["bracket"] if side else uvs["vent"], (b, False), (c, False))
+    return quads
+
+
+def build_mesh(quads, winding):
+    pos, nrm, uv, idx = [], [], [], []
+    for pts, n, tex in quads:
+        base = len(pos)
+        pos += pts
+        nrm += [n] * 4
+        uv += tex
+        p = np.array(pts)
+        tri = [(0, 1, 2), (0, 2, 3)]
+        cr = np.cross(p[1] - p[0], p[2] - p[0])
+        if (np.dot(cr, n) > 0) != (winding > 0):
+            tri = [(0, 2, 1), (0, 3, 2)]
+        for t in tri:
+            idx += [base + i for i in t]
+    return np.array(pos, np.float32), np.array(nrm, np.float32), np.array(uv, np.float32), np.array(idx, np.uint16)
+
+
+def mesh_arrays(m):
+    h = MeshHandler(m)
+    h.process()
+    cnt = m.m_VertexData.m_VertexCount
+
+    def arr(x, k):
+        return np.array(x, float).reshape(cnt, -1)[:, :k] if x else None
+    v, uv, col, n = arr(h.m_Vertices, 3), arr(h.m_UV0, 2), arr(h.m_Colors, 4), arr(h.m_Normals, 3)
+    tris = np.array(h.m_IndexBuffer, int).reshape(-1, 3) if h.m_IndexBuffer else None
+    return v, uv, col, n, tris
+
+
+def winding_of(v, n, tris):
+    if n is None or tris is None or len(tris) == 0:
+        return 1
+    a, b, c = v[tris[:, 0]], v[tris[:, 1]], v[tris[:, 2]]
+    cr = np.cross(b - a, c - a)
+    s = np.sum(cr * (n[tris[:, 0]] + n[tris[:, 1]] + n[tris[:, 2]]))
+    return 1 if s > 0 else -1
+
+
+def write_mesh(obj, tree, pos, nrm, uv, idx, colors):
+    has_col = colors is not None
+    stride = 12 + 12 + (4 if has_col else 0) + 8
+    n = len(pos)
+    buf = bytearray()
+    for i in range(n):
+        buf += struct.pack("<3f", *pos[i]) + struct.pack("<3f", *nrm[i])
+        if has_col:
+            buf += bytes(int(max(0, min(255, round(x)))) for x in colors[i])
+        buf += struct.pack("<2f", *uv[i])
+    assert len(buf) == stride * n
+    vd = tree["m_VertexData"]
+    chans = vd["m_Channels"]
+    for ch in chans:
+        ch.update(stream=0, offset=0, format=0, dimension=0)
+    chans[0].update(offset=0, format=0, dimension=3)
+    chans[1].update(offset=12, format=0, dimension=3)
+    off = 24
+    if has_col:
+        chans[3].update(offset=24, format=2, dimension=4)
+        off = 28
+    chans[4].update(offset=off, format=0, dimension=2)
+    vd["m_VertexCount"] = n
+    vd["m_DataSize"] = bytes(buf)
+    lo, hi = pos.min(0), pos.max(0)
+    center, ext = (lo + hi) / 2, (hi - lo) / 2
+    aabb = {"m_Center": dict(zip("xyz", map(float, center))), "m_Extent": dict(zip("xyz", map(float, ext)))}
+    tree["m_IndexFormat"] = 0
+    tree["m_IndexBuffer"] = list(idx.astype("<u2").tobytes())
+    sm = tree["m_SubMeshes"][0]
+    sm.update(firstByte=0, indexCount=len(idx), topology=0, baseVertex=0, firstVertex=0, vertexCount=n, localAABB=aabb)
+    tree["m_SubMeshes"] = [sm]
+    tree["m_LocalAABB"] = aabb
+    if "m_StreamData" in tree:
+        tree["m_StreamData"].update(offset=0, size=0, path="")
+    for k in ("m_BakedConvexCollisionMesh", "m_BakedTriangleCollisionMesh"):
+        if k in tree:
+            tree[k] = b"" if isinstance(tree[k], (bytes, bytearray)) else []
+    obj.save_typetree(tree)
+
+
+def classify(name):
+    """-> (fruit, part) with part in whole/half_a/half_b/outline/outline_a/outline_b, or None."""
+    for f in FRUITS:
+        if not name.startswith(f):
+            continue
+        rest = name[len(f):]
+        table = {"Whole": "whole", "Half1": "half_a", "HalfTop": "half_a", "Half2": "half_b",
+                 "HalfBottom": "half_b", "Outline": "outline", "Half1Outline": "outline_a",
+                 "Half2Outline": "outline_b"}
+        if rest in table:
+            return f, table[rest]
+    return None
+
+
+def nearest_colors(src_v, src_c, dst_v):
+    d = ((dst_v[:, None, :] - src_v[None, :, :]) ** 2).sum(-1)
+    return src_c[d.argmin(1)]
+
+
+def apply(env, log=print):
+    objs = [o for o in env.objects if o.type.name == "Mesh"]
+    groups = {}
+    for o in objs:
+        c = classify(o.peek_name())
+        if c:
+            groups.setdefault(c[0], []).append((o, c[1]))
+
+    # atlas
+    tex = [o for o in env.objects if o.type.name == "Texture2D" and o.peek_name() == ATLAS]
+    assert len(tex) == 1, len(tex)
+    t = tex[0].read()
+    atlas = paint_atlas(t.image)
+    t.set_image(atlas, target_format=45, mipmap_count=t.m_MipCount)  # ETC2_RGB
+    t.save()
+
+    done = 0
+    for fruit, items in groups.items():
+        col, row, half, _ = FRUITS[fruit]
+        slot = slot_origin(col, row, half)
+        uvs = {k: region_uv(slot, r) for k, r in (("front", R_FRONT), ("back", R_BACK), ("cut", R_CUT),
+               ("top", R_TOP), ("bottom", R_BOTTOM), ("bracket", R_BRACKET), ("vent", R_VENT))}
+        data = {}
+        for o, part in items:
+            m = o.read()
+            data[o.path_id] = (o, part, m, *mesh_arrays(m))
+        # skip variants that use another texture (uv spread over the whole image)
+        def own(d):
+            uv = d[4]
+            return uv is not None and (uv.max(0) - uv.min(0)).max() < 0.7
+        wholes = [d for d in data.values() if d[1] == "whole" and own(d)]
+        if not wholes:
+            log(f"  {fruit}: no atlas mesh, skipped")
+            continue
+        wv = np.concatenate([d[3] for d in wholes])
+        lo, hi = wv.min(0), wv.max(0)
+        center, ext = (lo + hi) / 2, (hi - lo) / 2
+        ha = [d for d in data.values() if d[1] == "half_a" and own(d)]
+        hb = [d for d in data.values() if d[1] == "half_b" and own(d)]
+        if ha and hb:
+            ca = np.concatenate([d[3] for d in ha]).mean(0)
+            cb = np.concatenate([d[3] for d in hb]).mean(0)
+            a = int(np.argmax(np.abs(ca - cb)))
+            cut = (ca[a] + cb[a]) / 2
+            a_is_hi = ca[a] > cb[a]
+        else:
+            a, cut, a_is_hi = int(np.argmax(ext)), center[int(np.argmax(ext))], True
+        others = [i for i in range(3) if i != a]
+        b = max(others, key=lambda i: ext[i])
+        c = [i for i in others if i != b][0]
+        e = sorted(ext)
+        L = 2.2 * math.sqrt(e[2] * e[1])  # long fruits (banana) get a moderate card
+        size = [0.0, 0.0, 0.0]
+        size[a], size[b], size[c] = L, L * 0.46, L * 0.2
+        clo = center - np.array(size) / 2
+        chi = center + np.array(size) / 2
+        clo[a], chi[a] = center[a] - L / 2, center[a] + L / 2
+        cut = min(max(cut, clo[a] + L * 0.2), chi[a] - L * 0.2)
+        winding = winding_of(wholes[0][3], wholes[0][6], wholes[0][7])
+        outline_uv = None
+        for d in data.values():
+            if d[1].startswith("outline") and d[4] is not None:
+                vals, counts = np.unique(np.round(d[4], 4), axis=0, return_counts=True)
+                outline_uv = vals[counts.argmax()]
+                break
+        for pid, (o, part, m, v, uv, colv, nv, tris) in data.items():
+            if not part.startswith("outline") and not own(data[pid]):
+                continue
+            if part.startswith("outline") and uv is not None and (uv.max(0) - uv.min(0)).max() >= 0.7 \
+                    and fruit != "Pineapple":
+                continue
+            plo, phi = clo.copy(), chi.copy()
+            cut_side = None
+            kind = part.replace("outline_", "half_") if part != "outline" else "whole"
+            if kind == "half_a" or kind == "half_b":
+                upper = (kind == "half_a") == a_is_hi
+                if upper:
+                    plo[a] = cut
+                    cut_side = False
+                else:
+                    phi[a] = cut
+                    cut_side = True
+            if part.startswith("outline"):
+                pad = L * 0.035
+                plo, phi = plo - pad, phi + pad
+            quads = card_faces(plo, phi, (a, b, c), uvs, cut_side)
+            pos, nrm, uvn, idx = build_mesh(quads, winding)
+            if part.startswith("outline"):
+                ouv = outline_uv if outline_uv is not None else np.array([0.615, 0.015])
+                uvn = np.tile(np.array(ouv, np.float32), (len(pos), 1))
+            colors = nearest_colors(v, colv, pos) if colv is not None else None
+            write_mesh(o, o.read_typetree(), pos, nrm, uvn, idx, colors)
+            done += 1
+        log(f"  {fruit}: cut axis {'xyz'[a]}, card {L:.2f}")
+    log(f"  {done} meshes replaced")
+    return done
+
+
+if __name__ == "__main__":
+    import sys
+    import UnityPy
+    env = UnityPy.load(sys.argv[1])
+    t = [o for o in env.objects if o.type.name == "Texture2D" and o.peek_name() == ATLAS][0].read()
+    paint_atlas(t.image).save(sys.argv[2])
+    print("atlas preview ->", sys.argv[2])
