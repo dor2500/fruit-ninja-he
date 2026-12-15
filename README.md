@@ -57,3 +57,17 @@ Environment variables:
 - During the winter seasonal event, the menu logo is an image the server sends, so the original logo appears there.
 - Themed fruits (Bluey, PAC-MAN, event fruits) stay fruits.
 - The app icon was not changed.
+
+## Screenshots
+
+| תפריט ראשי | לובי קלאסי |
+| :---: | :---: |
+| ![Main Menu](screenshots/live_menu.png) | ![Classic Lobby](screenshots/classic-lobby.png) |
+
+| חיתוך כרטיסי מסך | כרטיס מסך חצוי |
+| :---: | :---: |
+| ![Gameplay GPUs](screenshots/live_action1.png) | ![GPU Sliced](screenshots/live_action2.png) |
+
+| מסך סיום בעברית | משימות RTL |
+| :---: | :---: |
+| ![Game Over](screenshots/live_gameover.png) | ![Missions RTL](screenshots/missions-rtl.png) |
