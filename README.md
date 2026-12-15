@@ -68,6 +68,10 @@ Environment variables:
 | :---: | :---: |
 | ![Gameplay GPUs](screenshots/live_action1.png) | ![GPU Sliced](screenshots/live_action2.png) |
 
+| מעבדים וזכרונות RAM באוויר | חיתוך מעבד וזיכרון RAM |
+| :---: | :---: |
+| ![Hardware CPU & RAM](screenshots/live_hardware1.png) | ![Hardware Sliced](screenshots/live_hardware2.png) |
+
 | מסך סיום בעברית | משימות RTL |
 | :---: | :---: |
 | ![Game Over](screenshots/live_gameover.png) | ![Missions RTL](screenshots/missions-rtl.png) |

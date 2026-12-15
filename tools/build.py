@@ -16,6 +16,7 @@ import io
 import UnityPy
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rtlpatch
+import propatch
 import gpu
 import rebrand
 import universal
@@ -170,7 +171,10 @@ def main():
     with zipfile.ZipFile(os.path.join(SRC, "split_config.arm64_v8a.apk")) as z:
         so = z.read(so_name)
     so_out = os.path.join(TMP, "libil2cpp.so")
-    open(so_out, "wb").write(rtlpatch.patch(so))
+    so = rtlpatch.patch(so)
+    if os.environ.get("PRO", "1") == "1":
+        so = propatch.patch(so)
+    open(so_out, "wb").write(so)
     meta_name = "assets/bin/Data/Managed/Metadata/global-metadata.dat"
     with zipfile.ZipFile(os.path.join(SRC, "base.apk")) as z:
         meta = z.read(meta_name)

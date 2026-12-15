@@ -48,6 +48,35 @@ FRUITS = {
 # dark spot in them, and other variants of these fruits still use them
 KEEP = {(2, 3, 0), (3, 2, 1)}
 
+# hardware kind per fruit: gpu, cpu, ram, ssd, cooler
+HW_KIND = {
+    "Watermelon":   "gpu",
+    "Dragon":       "gpu",
+    "Mango":        "gpu",
+    "Orange":       "gpu",
+    "Passionfruit": "gpu",
+    "Lemon":        "cpu",
+    "AppleGreen":   "cpu",
+    "Peach":        "cpu",
+    "Banana":       "ram",
+    "Pineapple":    "ram",
+    "Strawberry":   "ram",
+    "Plum":         "ssd",
+    "Kiwifruit":    "ssd",
+    "Lime":         "ssd",
+    "Coconut":      "cooler",
+    "AppleRed":     "cooler",
+    "Pear":         "cooler",
+}
+
+HW_RATIO = {
+    "gpu":    (1.00, 0.46, 0.20),
+    "cpu":    (0.76, 0.76, 0.14),
+    "ram":    (1.15, 0.30, 0.09),
+    "ssd":    (1.05, 0.28, 0.08),
+    "cooler": (0.82, 0.82, 0.24),
+}
+
 # regions inside a slot (x0, y0, x1, y1), image coordinates
 R_FRONT = (0, 0, 256, 100)
 R_BACK = (0, 100, 256, 160)
@@ -176,6 +205,215 @@ def paint_slot(scheme, rng):
     return im.resize((SLOT, SLOT), Image.LANCZOS)
 
 
+def paint_cpu_slot(scheme, rng):
+    """Desktop CPU: metallic IHS front, gold LGA pad grid back, silicon die cut."""
+    shroud, accent, pcb = scheme
+    W = SLOT * S
+    im = Image.new("RGB", (W, W), (0, 0, 0))
+    d = ImageDraw.Draw(im)
+
+    def box(r):
+        return tuple(v * S for v in r)
+
+    # front: substrate + nickel-plated IHS heatspreader
+    x0, y0, x1, y1 = box(R_FRONT)
+    d.rectangle((x0, y0, x1, y1), fill=pcb)
+    for px in range(x0 + 12, x1 - 12, 18):
+        d.rectangle((px, y0 + 8, px + 8, y0 + 16), fill=(210, 175, 70))
+        d.rectangle((px, y1 - 16, px + 8, y1 - 8), fill=(210, 175, 70))
+    ix0, iy0, ix1, iy1 = x0 + 48, y0 + 22, x1 - 48, y1 - 22
+    for y in range(iy0, iy1):
+        f = 1.08 - 0.22 * (y - iy0) / max(1, (iy1 - iy0))
+        d.line((ix0, y, ix1, y), fill=shade((186, 192, 200), f))
+    d.rectangle((ix0, iy0, ix1, iy1), outline=(110, 115, 122), width=4)
+    # etched laser markings on IHS
+    d.rectangle((ix0 + 28, iy0 + 24, ix1 - 28, iy0 + 40), fill=accent)
+    for k in range(3):
+        d.rectangle((ix0 + 36, iy0 + 54 + k * 20, ix1 - 70 - k * 24, iy0 + 64 + k * 20), fill=(72, 76, 84))
+    d.polygon([(ix0 + 10, iy1 - 10), (ix0 + 30, iy1 - 10), (ix0 + 10, iy1 - 30)], fill=(235, 190, 50))
+
+    # back: gold LGA contact pad matrix + central SMD caps
+    x0, y0, x1, y1 = box(R_BACK)
+    d.rectangle((x0, y0, x1, y1), fill=pcb)
+    for y in range(y0 + 10, y1 - 10, 12):
+        for x in range(x0 + 14, x1 - 14, 14):
+            if (x0 + 150 < x < x1 - 150) and (y0 + 30 < y < y1 - 30):
+                continue
+            d.rectangle((x, y, x + 8, y + 7), fill=(228, 185, 65))
+    d.rectangle((x0 + 156, y0 + 32, x1 - 156, y1 - 32), fill=shade(pcb, 0.7))
+    for x in range(x0 + 166, x1 - 170, 20):
+        d.rectangle((x, y0 + 44, x + 10, y0 + 58), fill=(175, 140, 95))
+        d.rectangle((x, y1 - 58, x + 10, y1 - 44), fill=(175, 140, 95))
+
+    # cut cross-section: IHS + TIM + silicon die + PCB
+    x0, y0, x1, y1 = box(R_CUT)
+    h = y1 - y0
+    b1, b2, b3 = y0 + int(h * 0.25), y0 + int(h * 0.55), y0 + int(h * 0.75)
+    d.rectangle((x0, y0, x1, b1), fill=(176, 182, 190))
+    d.rectangle((x0, b1, x1, b2), fill=(120, 124, 132))
+    d.rectangle((x0 + 70, b1 + 4, x1 - 70, b2 - 2), fill=(55, 80, 130), outline=accent, width=3)
+    d.rectangle((x0, b2, x1, y1), fill=pcb)
+    for x in range(x0 + 12, x1 - 12, 18):
+        d.rectangle((x, y1 - 14, x + 10, y1 - 4), fill=(228, 185, 65))
+
+    # edges
+    for reg in (R_TOP, R_BOTTOM, R_BRACKET, R_VENT):
+        x0, y0, x1, y1 = box(reg)
+        d.rectangle((x0, y0, x1, y1), fill=pcb)
+        d.rectangle((x0, y0 + 10, x1, y1 - 10), fill=(176, 182, 190))
+    return im.resize((SLOT, SLOT), Image.LANCZOS)
+
+
+def paint_ram_slot(scheme, rng):
+    """DDR5 RGB RAM stick: angular heatspreader, top RGB bar, gold DIMM pins."""
+    shroud, accent, pcb = scheme
+    W = SLOT * S
+    im = Image.new("RGB", (W, W), (0, 0, 0))
+    d = ImageDraw.Draw(im)
+
+    def box(r):
+        return tuple(v * S for v in r)
+
+    # front & back: brushed anodized heatspreader + diagonal fins
+    for reg in (R_FRONT, R_BACK):
+        x0, y0, x1, y1 = box(reg)
+        for y in range(y0, y1):
+            d.line((x0, y, x1, y), fill=shade(shroud, 1.1 - 0.28 * (y - y0) / max(1, (y1 - y0))))
+        for k in range(6):
+            cx = x0 + 50 + k * 72
+            d.polygon([(cx, y0 + 10), (cx + 34, y0 + 10), (cx + 10, y1 - 10), (cx - 24, y1 - 10)],
+                      fill=shade(shroud, 0.72), outline=accent)
+        d.rectangle((x0, y0, x1, y0 + 10), fill=accent)
+        d.rectangle((x0 + 160, (y0 + y1) // 2 - 14, x1 - 160, (y0 + y1) // 2 + 14), fill=(24, 24, 28), outline=accent, width=3)
+
+    # cut cross-section: heatspreader walls + DRAM chips + PCB
+    x0, y0, x1, y1 = box(R_CUT)
+    d.rectangle((x0, y0, x1, y1), fill=shade(shroud, 0.6))
+    d.rectangle((x0 + 14, y0 + 28, x1 - 14, y1 - 28), fill=pcb)
+    for x in range(x0 + 24, x1 - 40, 44):
+        d.rectangle((x, y0 + 40, x + 30, y1 - 40), fill=(25, 25, 30), outline=(90, 95, 105), width=2)
+
+    # top edge: full rainbow RGB diffuser
+    x0, y0, x1, y1 = box(R_TOP)
+    d.rectangle((x0, y0, x1, y1), fill=(22, 22, 26))
+    for x in range(x0 + 4, x1 - 4):
+        t = (x - x0) / max(1, (x1 - x0))
+        c = tuple(int(127 + 127 * math.sin(math.tau * (t + k / 3))) for k in range(3))
+        d.line((x, y0 + 6, x, y1 - 6), fill=c)
+
+    # bottom edge: gold DIMM contact pins
+    x0, y0, x1, y1 = box(R_BOTTOM)
+    d.rectangle((x0, y0, x1, y1), fill=pcb)
+    for x in range(x0 + 8, x1 - 8, 7):
+        if abs(x - (x0 + x1) // 2) < 12:
+            continue
+        d.rectangle((x, y0 + 8, x + 4, y1 - 6), fill=(235, 195, 65))
+
+    for reg in (R_BRACKET, R_VENT):
+        x0, y0, x1, y1 = box(reg)
+        d.rectangle((x0, y0, x1, y1), fill=shade(shroud, 0.75))
+        d.rectangle((x0 + 10, y0 + 14, x1 - 10, y1 - 14), fill=accent)
+    return im.resize((SLOT, SLOT), Image.LANCZOS)
+
+
+def paint_ssd_slot(scheme, rng):
+    """NVMe M.2 SSD: PCB with controller + NAND chips, heatsink label, M-key edge."""
+    shroud, accent, pcb = scheme
+    W = SLOT * S
+    im = Image.new("RGB", (W, W), (0, 0, 0))
+    d = ImageDraw.Draw(im)
+
+    def box(r):
+        return tuple(v * S for v in r)
+
+    # front: M.2 PCB + controller + 2 NAND packages + copper stripe
+    x0, y0, x1, y1 = box(R_FRONT)
+    d.rectangle((x0, y0, x1, y1), fill=pcb)
+    d.rectangle((x0 + 18, y0 + 14, x1 - 44, y1 - 14), fill=(28, 30, 36), outline=accent, width=3)
+    # controller chip
+    d.rectangle((x0 + 36, y0 + 34, x0 + 130, y1 - 34), fill=(160, 165, 172), outline=(70, 72, 78), width=3)
+    # NAND flash packages
+    for nx in (x0 + 152, x0 + 286):
+        d.rectangle((nx, y0 + 28, nx + 112, y1 - 28), fill=(20, 20, 24), outline=(75, 78, 86), width=2)
+        d.rectangle((nx + 16, y0 + 48, nx + 96, y0 + 62), fill=accent)
+    # M-key gold pins on right
+    for y in range(y0 + 22, y1 - 22, 12):
+        if y0 + 82 < y < y0 + 106:
+            continue
+        d.rectangle((x1 - 38, y, x1 - 6, y + 7), fill=(235, 195, 65))
+
+    # back: dark PCB + copper traces + label
+    x0, y0, x1, y1 = box(R_BACK)
+    d.rectangle((x0, y0, x1, y1), fill=pcb)
+    for x in range(x0 + 24, x1 - 24, 24):
+        d.line((x, y0 + 10, x + 16, y1 - 10), fill=shade(pcb, 1.35), width=2)
+    d.rectangle((x0 + 110, y0 + 22, x1 - 110, y1 - 22), fill=(225, 225, 230), outline=accent, width=3)
+
+    # cut cross-section: copper heatsink + NAND + PCB
+    x0, y0, x1, y1 = box(R_CUT)
+    h = y1 - y0
+    d.rectangle((x0, y0, x1, y0 + int(h * 0.25)), fill=(195, 110, 55))
+    d.rectangle((x0, y0 + int(h * 0.25), x1, y0 + int(h * 0.68)), fill=(28, 28, 34))
+    d.rectangle((x0, y0 + int(h * 0.68), x1, y1), fill=pcb)
+
+    for reg in (R_TOP, R_BOTTOM, R_BRACKET, R_VENT):
+        x0, y0, x1, y1 = box(reg)
+        d.rectangle((x0, y0, x1, y1), fill=pcb)
+        d.rectangle((x0 + 8, y0 + 12, x1 - 8, y1 - 12), fill=accent)
+    return im.resize((SLOT, SLOT), Image.LANCZOS)
+
+
+def paint_cooler_slot(scheme, rng):
+    """RGB PC cooling fan / AIO unit: glowing fan ring, curved blades, radiator cut."""
+    shroud, accent, pcb = scheme
+    W = SLOT * S
+    im = Image.new("RGB", (W, W), (0, 0, 0))
+    d = ImageDraw.Draw(im)
+
+    def box(r):
+        return tuple(v * S for v in r)
+
+    # front: square fan frame + large central RGB fan
+    x0, y0, x1, y1 = box(R_FRONT)
+    d.rectangle((x0, y0, x1, y1), fill=shade(shroud, 0.85), outline=accent, width=4)
+    for sx, sy in ((x0 + 20, y0 + 20), (x1 - 20, y0 + 20), (x0 + 20, y1 - 20), (x1 - 20, y1 - 20)):
+        d.ellipse((sx - 9, sy - 9, sx + 9, sy + 9), fill=(170, 175, 182))
+    draw_fan(d, (x0 + x1) / 2, (y0 + y1) / 2, (y1 - y0) * 0.44, accent, rng)
+
+    # back: fan hub struts + spec sticker
+    x0, y0, x1, y1 = box(R_BACK)
+    d.rectangle((x0, y0, x1, y1), fill=(26, 28, 32))
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    for ang in (0.4, 2.0, 3.6, 5.2):
+        d.line((cx, cy, cx + 180 * math.cos(ang), cy + 60 * math.sin(ang)), fill=(65, 68, 74), width=12)
+    d.ellipse((cx - 40, cy - 40, cx + 40, cy + 40), fill=accent, outline=(220, 220, 225), width=3)
+
+    # cut cross-section: aluminum radiator fins + copper heatpipes
+    x0, y0, x1, y1 = box(R_CUT)
+    d.rectangle((x0, y0, x1, y1), fill=(185, 190, 198))
+    for x in range(x0, x1, 10):
+        d.line((x, y0, x, y1), fill=(105, 110, 118), width=3)
+    for i in range(4):
+        cx = x0 + (i + 0.5) * (x1 - x0) / 4
+        d.ellipse((cx - 16, (y0 + y1) / 2 - 16, cx + 16, (y0 + y1) / 2 + 16),
+                  fill=(195, 110, 50), outline=(120, 60, 25), width=4)
+
+    for reg in (R_TOP, R_BOTTOM, R_BRACKET, R_VENT):
+        x0, y0, x1, y1 = box(reg)
+        d.rectangle((x0, y0, x1, y1), fill=shade(shroud, 0.7))
+        d.rectangle((x0 + 10, y0 + 14, x1 - 10, y1 - 14), fill=accent)
+    return im.resize((SLOT, SLOT), Image.LANCZOS)
+
+
+PAINTERS = {
+    "gpu": paint_slot,
+    "cpu": paint_cpu_slot,
+    "ram": paint_ram_slot,
+    "ssd": paint_ssd_slot,
+    "cooler": paint_cooler_slot,
+}
+
+
 def paint_chunks(scheme, rng):
     """Right half of a cell: board chunks (jiblets and pieces sample it)."""
     shroud, accent, pcb = scheme
@@ -204,7 +442,8 @@ def paint_atlas(orig):
     rng = random.Random(2026)
     for name, (col, row, half, scheme) in FRUITS.items():
         x, y = slot_origin(col, row, half)
-        atlas.paste(paint_slot(scheme, rng), (x, y))
+        painter = PAINTERS[HW_KIND.get(name, "gpu")]
+        atlas.paste(painter(scheme, rng), (x, y))
     for name, (col, row, half, scheme) in FRUITS.items():
         other = 1 - half
         if (col, row, other) in KEEP or any(v[:3] == (col, row, other) for v in FRUITS.values()):
@@ -415,8 +654,9 @@ def apply(env, log=print):
         c = [i for i in others if i != b][0]
         e = sorted(ext)
         L = 2.2 * math.sqrt(e[2] * e[1])  # long fruits (banana) get a moderate card
+        ra, rb, rc = HW_RATIO[HW_KIND.get(fruit, "gpu")]
         size = [0.0, 0.0, 0.0]
-        size[a], size[b], size[c] = L, L * 0.46, L * 0.2
+        size[a], size[b], size[c] = L * ra, L * rb, L * rc
         clo = center - np.array(size) / 2
         chi = center + np.array(size) / 2
         clo[a], chi[a] = center[a] - L / 2, center[a] + L / 2
