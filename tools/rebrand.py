@@ -7,9 +7,9 @@ import struct
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-APP_NAME = "סם אלטמן נינג'ה"
-LOGO_RIGHT = "סם אלטמן"     # first word(s), drawn in the right-hand logo sprite
-LOGO_LEFT = "נינג'ה"         # second word, left-hand sprite
+APP_NAME = "פדיקור לסם אלטמן"
+LOGO_RIGHT = "פדיקור"     # first word(s), drawn in the right-hand logo sprite
+LOGO_LEFT = "לסם אלטמן"         # second word, left-hand sprite
 FONT = "C:/Windows/Fonts/ahronbd.ttf"
 OLD_LABEL = "Fruit Ninja"
 
