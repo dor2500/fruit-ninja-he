@@ -96,12 +96,21 @@ def load_he(name):
     return he
 
 
+RELEASES_URL = "https://github.com/dor2500/fruit-ninja-he/releases"
+OLD_URLS = (
+    "https://docs.halfbrick.com/TermsOfService.htm",
+    "https://halfbrick.com/tos",
+    "https://discord.gg/halfbrick",
+)
+
+
 def patch_pack(datapack_in, datapack_out, res_in=None, res_out=None):
     env = UnityPy.load(datapack_in)
     he_main, he_ev = load_he("main"), load_he("events")
     if REBRAND:
         he_main["APPLICATION_NAME"] = rebrand.APP_NAME
     done = set()
+    url_reps = 0
     for o in env.objects:
         if o.assets_file.name != "resources.assets":
             continue
@@ -109,8 +118,23 @@ def patch_pack(datapack_in, datapack_out, res_in=None, res_out=None):
             raw = o.get_raw_data()
             new = rebuild_i2(raw, he_main if o.path_id == MAIN_ID else he_ev,
                              "main" if o.path_id == MAIN_ID else "events")
+            for u in OLD_URLS:
+                old_b = w_str(u)
+                if old_b in new:
+                    new = new.replace(old_b, w_str(RELEASES_URL))
+                    url_reps += 1
             o.set_raw_data(new)
             done.add(o.path_id)
+        elif o.type.name == "MonoBehaviour":
+            raw = o.get_raw_data()
+            new = raw
+            for u in OLD_URLS:
+                old_b = w_str(u)
+                if old_b in new:
+                    new = new.replace(old_b, w_str(RELEASES_URL))
+                    url_reps += 1
+            if new is not raw:
+                o.set_raw_data(new)
         elif o.type.name == "Font" and o.path_id == ARABIC_FONT_ID:
             f = o.read()
             check_font(HEB_FONT)
@@ -119,6 +143,7 @@ def patch_pack(datapack_in, datapack_out, res_in=None, res_out=None):
             f.save()
             done.add(o.path_id)
     assert done == {MAIN_ID, EVENTS_ID, ARABIC_FONT_ID}, done
+    print(f"  updates URL patched in {url_reps} places -> {RELEASES_URL}")
     if os.environ.get("GPU", "1") == "1":
         print(f"fruits -> hardware ({MODE} mode)...")
         assert gpu.apply(env, mode=MODE) > 40
