@@ -51,8 +51,8 @@ KEEP = {(2, 3, 0), (3, 2, 1)}
 # hardware & tech kind per fruit: gpu, cpu, ram, ssd, cooler, mobo, psu, sbc, sam
 HW_KIND = {
     "Watermelon":   "gpu",
-    "Dragon":       "gpu",
-    "Mango":        "gpu",
+    "Dragon":       "floppy",
+    "Mango":        "bsod",
     "Orange":       "aichip",
     "Passionfruit": "sam",
     "Lemon":        "cpu",
@@ -85,6 +85,8 @@ HW_RATIO = {
     "phone":    (1.02, 0.52, 0.07),
     "vr":       (0.94, 0.54, 0.36),
     "server":   (1.20, 0.38, 0.22),
+    "floppy":   (0.84, 0.88, 0.08),
+    "bsod":     (0.88, 0.78, 0.44),
 }
 
 # regions inside a slot (x0, y0, x1, y1), image coordinates
@@ -793,6 +795,76 @@ def paint_server_slot(scheme, rng):
     return im.resize((SLOT, SLOT), Image.LANCZOS)
 
 
+def paint_floppy_slot(scheme, rng):
+    """Easter Egg: 3.5-inch 1.44MB Retro Floppy Disk with sliding metal shutter."""
+    shroud, accent, pcb = scheme
+    W = SLOT * S
+    im = Image.new("RGB", (W, W), (20, 22, 28))
+    d = ImageDraw.Draw(im)
+
+    def box(r):
+        return tuple(v * S for v in r)
+
+    for reg in (R_FRONT, R_BACK):
+        x0, y0, x1, y1 = box(reg)
+        d.rectangle((x0 + 16, y0 + 8, x1 - 16, y1 - 8), fill=(32, 64, 155), outline=(220, 225, 235), width=4)
+        # Metal shutter on top
+        d.rectangle((x0 + 120, y0 + 8, x0 + 310, y0 + 82), fill=(195, 200, 210), outline=(90, 95, 105), width=3)
+        d.rectangle((x0 + 230, y0 + 18, x0 + 286, y0 + 72), fill=(32, 64, 155))
+        # White paper label on bottom
+        d.rectangle((x0 + 68, y0 + 96, x1 - 68, y1 - 14), fill=(242, 240, 232), outline=(180, 178, 170), width=2)
+        d.rectangle((x0 + 68, y0 + 96, x1 - 68, y0 + 114), fill=(220, 55, 55))
+        for ly in (y0 + 132, y0 + 154):
+            d.line((x0 + 86, ly, x1 - 86, ly), fill=(120, 130, 150), width=4)
+
+    x0, y0, x1, y1 = box(R_CUT)
+    d.rectangle((x0, y0, x1, y1), fill=(24, 42, 95))
+    d.rectangle((x0 + 12, y0 + 48, x1 - 12, y1 - 48), fill=(50, 35, 28))
+
+    for reg in (R_TOP, R_BOTTOM, R_BRACKET, R_VENT):
+        x0, y0, x1, y1 = box(reg)
+        d.rectangle((x0, y0, x1, y1), fill=(32, 64, 155))
+    return im.resize((SLOT, SLOT), Image.LANCZOS)
+
+
+def paint_bsod_slot(scheme, rng):
+    """Easter Egg: Retro CRT Monitor showing a Blue Screen of Death ':('."""
+    W = SLOT * S
+    im = Image.new("RGB", (W, W), (20, 22, 28))
+    d = ImageDraw.Draw(im)
+
+    def box(r):
+        return tuple(v * S for v in r)
+
+    x0, y0, x1, y1 = box(R_FRONT)
+    # Beige retro CRT bezel
+    d.rounded_rectangle((x0 + 12, y0 + 8, x1 - 12, y1 - 8), radius=18, fill=(212, 206, 188), outline=(140, 135, 120), width=4)
+    # BSOD blue screen
+    sx0, sy0, sx1, sy1 = x0 + 36, y0 + 24, x1 - 36, y1 - 24
+    d.rectangle((sx0, sy0, sx1, sy1), fill=(12, 105, 205))
+    # Sad face ':(' in white
+    d.ellipse((sx0 + 38, sy0 + 34, sx0 + 52, sy0 + 48), fill=(255, 255, 255))
+    d.ellipse((sx0 + 38, sy0 + 74, sx0 + 52, sy0 + 88), fill=(255, 255, 255))
+    d.arc((sx0 + 62, sy0 + 26, sx0 + 106, sy0 + 96), 110, 250, fill=(255, 255, 255), width=7)
+    # Fake error lines
+    for ly in (sy0 + 34, sy0 + 56, sy0 + 78, sy0 + 100):
+        d.rectangle((sx0 + 118, ly, sx1 - 32, ly + 10), fill=(225, 240, 255))
+
+    x0, y0, x1, y1 = box(R_BACK)
+    d.rectangle((x0, y0, x1, y1), fill=(195, 188, 170))
+    for vx in range(x0 + 48, x1 - 48, 22):
+        d.rectangle((vx, y0 + 28, vx + 10, y1 - 28), fill=(65, 62, 56))
+
+    x0, y0, x1, y1 = box(R_CUT)
+    d.rectangle((x0, y0, x1, y1), fill=(30, 32, 38))
+    d.ellipse(((x0 + x1) // 2 - 48, (y0 + y1) // 2 - 48, (x0 + x1) // 2 + 48, (y0 + y1) // 2 + 48), fill=(195, 120, 50), outline=(235, 165, 70), width=6)
+
+    for reg in (R_TOP, R_BOTTOM, R_BRACKET, R_VENT):
+        x0, y0, x1, y1 = box(reg)
+        d.rectangle((x0, y0, x1, y1), fill=(205, 198, 180))
+    return im.resize((SLOT, SLOT), Image.LANCZOS)
+
+
 PAINTERS = {
     "gpu": paint_slot,
     "cpu": paint_cpu_slot,
@@ -809,6 +881,8 @@ PAINTERS = {
     "phone": paint_phone_slot,
     "vr": paint_vr_slot,
     "server": paint_server_slot,
+    "floppy": paint_floppy_slot,
+    "bsod": paint_bsod_slot,
 }
 
 

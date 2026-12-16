@@ -33,6 +33,8 @@ PATCHES = [
     ("PlayFabAuthManager::AttemptSocialProviderAuth", 0x20AC39C, 0xF81D0FFE, (MOV_W0_0, RET)),
     ("PlayFabAuthManager::SocialProviderSignIn",      0x20AC568, 0xA9BE57FE, (MOV_W0_0, RET)),
     ("PlayFabAuthManager::SocialProviderIsAuth",      0x20AC7CC, 0xA9BE57FE, (MOV_W0_0, RET)),
+    ("RewardedAdTiersConfig::get_Enabled",            0x1E8A9A8, 0xF81F0FFE, (MOV_W0_0, RET)),
+    ("RewardedAdTiersSystem::OnScreenShown",          0x1E8D1D8, 0xF81C0FFE, (MOV_W0_0, RET)),
 ]
 
 
