@@ -911,6 +911,28 @@ def apply(env, log=print):
             log("  Rogue AI Bomb texture replaced")
             break
 
+    # Enhance BGMountainDojo with Cyber AI Datacenter skyline
+    for o in env.objects:
+        if o.type.name == "Texture2D" and o.peek_name() == "BGMountainDojo":
+            dt = o.read()
+            dw, dh = dt.m_Width, dt.m_Height
+            dim = Image.new("RGBA", (dw, dh), (10, 18, 32, 255))
+            dd = ImageDraw.Draw(dim)
+            for y in range(dh):
+                t = y / max(1, dh - 1)
+                dd.line((0, y, dw, y), fill=(int(8 + 14 * t), int(18 + 38 * t), int(34 + 46 * t), 255))
+            rng = random.Random(42)
+            for bx in range(0, dw, 48):
+                bh_r = rng.randint(int(dh * 0.28), int(dh * 0.72))
+                dd.rectangle((bx + 2, dh - bh_r, bx + 42, dh), fill=(14, 24, 38, 255), outline=(16, 163, 127, 140), width=1)
+                for ly in range(dh - bh_r + 10, dh - 8, 14):
+                    if rng.random() < 0.55:
+                        dd.rectangle((bx + 8, ly, bx + 34, ly + 4), fill=(24, 210, 165, 190))
+            dt.set_image(dim, target_format=dt.m_TextureFormat, mipmap_count=dt.m_MipCount)
+            dt.save()
+            log("  Cyber AI Dojo background replaced")
+            break
+
     done = 0
     for fruit, items in groups.items():
         col, row, half, _ = FRUITS[fruit]
