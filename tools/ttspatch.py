@@ -8,10 +8,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CACHE = os.path.join(ROOT, "tools", "tts_cache")
 
 CLIPS = {
-    "UIVOSenseiPositive01": "וואו! מדהים!",
-    "UIVOSenseiPositive02": "סם אלטמן גאה בך!",
-    "UIVOSenseiPositive03": "חיתוך מושלם!",
-    "UIVOSenseiPositive04": "ממש נינג'ה אמיתי!",
+    "UIVOSenseiPositive01": "סם אלטמן AI: חיתוך מושלם!",
+    "UIVOSenseiPositive02": "אימון המודל הושלם!",
+    "UIVOSenseiPositive03": "דיוק של תשעים ותשע אחוז!",
+    "UIVOSenseiPositive04": "ה-AI לומד את הסגנון שלך!",
     "UICritical":           "פגיעה קריטית!",
     "UICombo3Fruit":        "שלישייה!",
     "UICombo4Fruit":        "קומבו ארבע!",
@@ -21,7 +21,13 @@ CLIPS = {
     "UICombo8Fruit":        "שמונה! בלתי עציר!",
     "UICombo9Fruit":        "תשעה! מדהים!",
     "UICombo10FruitPlus":   "עשרה פלוס! מטורף!",
-    "UIGameStart":          "סם אלטמן נינג'ה! קדימה!",
+    "UIBlitz1":             "האצת AI! שלב ראשון!",
+    "UIBlitz2":             "מודל מתקדם! פי שתיים מהירות!",
+    "UIBlitz3":             "אובר-קלוק! ה-AI מתחמם!",
+    "UIBlitz4":             "סופר אינטליגנציה! קצב מטורף!",
+    "UIBlitz5":             "מצב AGI פעיל! אל תעצרו!",
+    "UIBlitz6":             "סינגולריות! שיא עולמי!",
+    "UIGameStart":          "סם אלטמן AI נינג'ה! קדימה!",
     "UIGameOver":           "המשחק נגמר! כל הכבוד!",
 }
 

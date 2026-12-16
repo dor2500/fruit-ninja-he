@@ -891,6 +891,26 @@ def apply(env, log=print):
             sam_count += 1
     log(f"  Sam Altman Sensei portraits replaced: {sam_count}")
 
+    # Replace Bomb texture with Rogue AI / Bug Virus eye
+    for o in env.objects:
+        if o.type.name == "Texture2D" and o.peek_name() == "Bomb":
+            bt = o.read()
+            bw, bh = bt.m_Width, bt.m_Height
+            bim = Image.new("RGBA", (bw, bh), (18, 16, 22, 255))
+            bd = ImageDraw.Draw(bim)
+            for y in range(0, bh, max(8, bh // 16)):
+                bd.line((0, y, bw, y), fill=(48, 14, 22, 255), width=max(2, bh // 64))
+            for x in range(0, bw, max(8, bw // 16)):
+                bd.line((x, 0, x, bh), fill=(48, 14, 22, 255), width=max(2, bw // 64))
+            cx, cy = bw // 2, bh // 2
+            r = min(bw, bh) * 0.24
+            bd.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(180, 20, 30, 255), outline=(255, 90, 90, 255), width=max(3, int(r * 0.14)))
+            bd.ellipse((cx - r * 0.45, cy - r * 0.45, cx + r * 0.45, cy + r * 0.45), fill=(255, 220, 120, 255))
+            bt.set_image(bim, target_format=bt.m_TextureFormat, mipmap_count=bt.m_MipCount)
+            bt.save()
+            log("  Rogue AI Bomb texture replaced")
+            break
+
     done = 0
     for fruit, items in groups.items():
         col, row, half, _ = FRUITS[fruit]
