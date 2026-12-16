@@ -9,9 +9,9 @@ CACHE = os.path.join(ROOT, "tools", "tts_cache")
 
 CLIPS = {
     "UIVOSenseiPositive01": "סם אלטמן AI: חיתוך מושלם!",
-    "UIVOSenseiPositive02": "אימון המודל הושלם!",
+    "UIVOSenseiPositive02": "לאאא! הכרטיסי מסך שלי! בבקשה תפסיק!",
     "UIVOSenseiPositive03": "דיוק של תשעים ותשע אחוז!",
-    "UIVOSenseiPositive04": "ה-AI לומד את הסגנון שלך!",
+    "UIVOSenseiPositive04": "אוי לא, שברת עוד אר טי אקס!",
     "UICritical":           "פגיעה קריטית!",
     "UICombo3Fruit":        "שלישייה!",
     "UICombo4Fruit":        "קומבו ארבע!",

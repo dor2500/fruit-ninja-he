@@ -60,7 +60,7 @@ HW_KIND = {
     "Peach":        "vr",
     "Banana":       "ram",
     "Pineapple":    "server",
-    "Strawberry":   "mouse",
+    "Strawberry":   "sam_cry",
     "Plum":         "ssd",
     "Kiwifruit":    "keyboard",
     "Lime":         "sbc",
@@ -79,6 +79,7 @@ HW_RATIO = {
     "psu":      (0.86, 0.76, 0.42),
     "sbc":      (0.92, 0.62, 0.14),
     "sam":      (0.84, 0.84, 0.26),
+    "sam_cry":  (0.84, 0.84, 0.26),
     "aichip":   (0.86, 0.86, 0.16),
     "keyboard": (1.18, 0.42, 0.14),
     "mouse":    (0.82, 0.48, 0.24),
@@ -417,8 +418,8 @@ def paint_cooler_slot(scheme, rng):
     return im.resize((SLOT, SLOT), Image.LANCZOS)
 
 
-def draw_sam_portrait(w: int, h: int) -> Image.Image:
-    """Draw a stylized cartoon portrait of Sam Altman (hair, glasses, suit/tee, OpenAI badge)."""
+def draw_sam_portrait(w: int, h: int, crying: bool = False) -> Image.Image:
+    """Draw a stylized cartoon portrait of Sam Altman (normal or crying with tears)."""
     im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     cx, cy = w // 2, h // 2
@@ -439,29 +440,41 @@ def draw_sam_portrait(w: int, h: int) -> Image.Image:
     d.chord((cx - 60*s, cy - 90*s, cx + 60*s, cy - 16*s), 185, 355, fill=(78, 56, 42, 255))
     d.polygon([(cx - 56*s, cy - 42*s), (cx - 42*s, cy - 82*s), (cx + 20*s, cy - 88*s), (cx + 54*s, cy - 48*s), (cx + 28*s, cy - 58*s), (cx - 24*s, cy - 56*s)], fill=(78, 56, 42, 255))
     # Eyebrows
-    d.line((cx - 38*s, cy - 34*s, cx - 14*s, cy - 36*s), fill=(62, 44, 32, 255), width=max(2, int(4*s)))
-    d.line((cx + 14*s, cy - 36*s, cx + 38*s, cy - 34*s), fill=(62, 44, 32, 255), width=max(2, int(4*s)))
+    if crying:
+        d.line((cx - 38*s, cy - 28*s, cx - 14*s, cy - 38*s), fill=(62, 44, 32, 255), width=max(2, int(4*s)))
+        d.line((cx + 14*s, cy - 38*s, cx + 38*s, cy - 28*s), fill=(62, 44, 32, 255), width=max(2, int(4*s)))
+    else:
+        d.line((cx - 38*s, cy - 34*s, cx - 14*s, cy - 36*s), fill=(62, 44, 32, 255), width=max(2, int(4*s)))
+        d.line((cx + 14*s, cy - 36*s, cx + 38*s, cy - 34*s), fill=(62, 44, 32, 255), width=max(2, int(4*s)))
     # Eyes (blue-grey)
     for ex in (cx - 24*s, cx + 24*s):
         d.ellipse((ex - 9*s, cy - 24*s, ex + 9*s, cy - 10*s), fill=(255, 255, 255, 255))
         d.ellipse((ex - 5*s, cy - 22*s, ex + 5*s, cy - 12*s), fill=(65, 115, 155, 255))
         d.ellipse((ex - 2*s, cy - 19*s, ex + 2*s, cy - 15*s), fill=(20, 20, 25, 255))
+    # Big cartoon tears when crying
+    if crying:
+        for ex in (cx - 24*s, cx + 24*s):
+            d.rounded_rectangle((ex - 6*s, cy - 10*s, ex + 6*s, cy + 32*s), radius=int(5*s), fill=(70, 185, 255, 230))
+            d.ellipse((ex - 8*s, cy + 26*s, ex + 8*s, cy + 40*s), fill=(120, 215, 255, 245))
     # Signature thin glasses
     gw = max(2, int(3*s))
     d.rounded_rectangle((cx - 42*s, cy - 28*s, cx - 6*s, cy - 4*s), radius=int(6*s), outline=(45, 48, 56, 255), width=gw)
     d.rounded_rectangle((cx + 6*s, cy - 28*s, cx + 42*s, cy - 4*s), radius=int(6*s), outline=(45, 48, 56, 255), width=gw)
     d.line((cx - 6*s, cy - 18*s, cx + 6*s, cy - 18*s), fill=(45, 48, 56, 255), width=gw)
-    # Nose & friendly smirk
+    # Nose & mouth (sad frown when crying, smirk otherwise)
     d.line((cx, cy - 14*s, cx - 3*s, cy + 6*s, cx + 5*s, cy + 8*s), fill=(195, 148, 118, 255), width=max(1, int(2*s)))
-    d.arc((cx - 20*s, cy + 10*s, cx + 20*s, cy + 28*s), 15, 165, fill=(165, 92, 82, 255), width=max(2, int(3*s)))
+    if crying:
+        d.arc((cx - 20*s, cy + 16*s, cx + 20*s, cy + 36*s), 195, 345, fill=(140, 60, 60, 255), width=max(2, int(4*s)))
+    else:
+        d.arc((cx - 20*s, cy + 10*s, cx + 20*s, cy + 28*s), 15, 165, fill=(165, 92, 82, 255), width=max(2, int(3*s)))
     # OpenAI-style emerald hexagon badge on chest
     bx, by = cx + 42*s, cy + 78*s
     d.regular_polygon((bx, by, 14*s), n_sides=6, fill=(16, 163, 127, 255), outline=(255, 255, 255, 255))
     return im
 
 
-def paint_sam_slot(scheme, rng):
-    """Sam Altman sliceable character: portrait front/back, glowing AI neural core cut."""
+def paint_sam_slot(scheme, rng, always_cry=False):
+    """Sam Altman sliceable character: portrait front, crying Sam Altman on back/always_cry."""
     W = SLOT * S
     im = Image.new("RGB", (W, W), (18, 28, 46))
     d = ImageDraw.Draw(im)
@@ -469,14 +482,15 @@ def paint_sam_slot(scheme, rng):
     def box(r):
         return tuple(v * S for v in r)
 
-    portrait = draw_sam_portrait(200, 200)
-    for reg in (R_FRONT, R_BACK):
+    p_norm = draw_sam_portrait(200, 200, crying=always_cry)
+    p_cry = draw_sam_portrait(200, 200, crying=True)
+    for reg, portrait in ((R_FRONT, p_norm), (R_BACK, p_cry)):
         x0, y0, x1, y1 = box(reg)
         d.rectangle((x0, y0, x1, y1), fill=(18, 28, 46))
         ph = y1 - y0 - 8
         p_res = portrait.resize((ph, ph), Image.LANCZOS)
         im.paste(p_res, ((x0 + x1 - ph) // 2, y0 + 4), p_res)
-        d.rectangle((x0, y0, x1 - 1, y1 - 1), outline=(16, 163, 127), width=4)
+        d.rectangle((x0, y0, x1 - 1, y1 - 1), outline=(70, 185, 255) if always_cry else (16, 163, 127), width=4)
 
     # cut cross-section: glowing AI neural core
     x0, y0, x1, y1 = box(R_CUT)
@@ -875,6 +889,7 @@ PAINTERS = {
     "psu": paint_psu_slot,
     "sbc": paint_sbc_slot,
     "sam": paint_sam_slot,
+    "sam_cry": lambda scheme, rng: paint_sam_slot(scheme, rng, always_cry=True),
     "aichip": paint_aichip_slot,
     "keyboard": paint_keyboard_slot,
     "mouse": paint_mouse_slot,
@@ -1095,7 +1110,7 @@ def apply(env, log=print, mode="3D"):
     for o in env.objects:
         if o.type.name == "Texture2D" and o.peek_name() in ("DialogueSensei01", "DialogueSensei03", "AvatarSensei"):
             st = o.read()
-            sam_im = draw_sam_portrait(st.m_Width, st.m_Height)
+            sam_im = draw_sam_portrait(st.m_Width, st.m_Height, crying=(o.peek_name() == "DialogueSensei03"))
             st.set_image(sam_im, target_format=st.m_TextureFormat, mipmap_count=st.m_MipCount)
             st.save()
             sam_count += 1
