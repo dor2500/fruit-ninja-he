@@ -218,3 +218,44 @@ def patch_base_data(path_in, path_out, log=print):
     bundle = list(env.files.values())[0]
     open(path_out, "wb").write(bundle.save(packer="original"))
     log("  large logo redrawn")
+
+
+def patch_icons(base_apk_path, tmp_dir, log=print):
+    """Replace adaptive launcher icons (ic_launcher_background/foreground) with Sam Altman + Katana."""
+    import io, os, zipfile
+    import gpu
+    icon_dir = os.path.join(tmp_dir, "icons")
+    os.makedirs(icon_dir, exist_ok=True)
+    rep = {}
+    with zipfile.ZipFile(base_apk_path) as z:
+        for name in z.namelist():
+            if "ic_launcher_" not in name or not name.endswith(".png"):
+                continue
+            orig = Image.open(io.BytesIO(z.read(name)))
+            w, h = orig.size
+            if name.endswith("ic_launcher_background.png"):
+                bg = Image.new("RGBA", (w, h), (14, 22, 36, 255))
+                d = ImageDraw.Draw(bg)
+                for y in range(h):
+                    t = y / max(1, h - 1)
+                    col = (int(12 + 10 * t), int(26 + 38 * t), int(40 + 36 * t), 255)
+                    d.line((0, y, w, y), fill=col)
+                out_p = os.path.join(icon_dir, name.replace("/", "_"))
+                bg.save(out_p, "PNG")
+                rep[name] = out_p
+            elif name.endswith("ic_launcher_foreground.png"):
+                fg = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+                ps = int(min(w, h) * 0.56)
+                sam = gpu.draw_sam_portrait(ps, ps)
+                fg.alpha_composite(sam, ((w - ps) // 2, (h - ps) // 2))
+                d = ImageDraw.Draw(fg)
+                # Diagonal katana slash highlight
+                d.line((int(w * 0.16), int(h * 0.80), int(w * 0.84), int(h * 0.20)),
+                       fill=(255, 245, 200, 235), width=max(2, int(w * 0.035)))
+                d.line((int(w * 0.16), int(h * 0.80), int(w * 0.84), int(h * 0.20)),
+                       fill=(16, 220, 175, 160), width=max(3, int(w * 0.06)))
+                out_p = os.path.join(icon_dir, name.replace("/", "_"))
+                fg.save(out_p, "PNG")
+                rep[name] = out_p
+    log(f"  launcher icons replaced: {len(rep)}")
+    return rep

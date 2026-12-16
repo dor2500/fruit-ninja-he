@@ -198,6 +198,7 @@ def main():
             open(os.path.join(TMP, "data_in.unity3d"), "wb").write(z.read(dname))
         rebrand.patch_base_data(os.path.join(TMP, "data_in.unity3d"), os.path.join(TMP, "data.unity3d"))
         base_rep[dname] = os.path.join(TMP, "data.unity3d")
+        base_rep.update(rebrand.patch_icons(os.path.join(SRC, "base.apk"), TMP))
     pack_rep = {"assets/bin/Data/datapack.unity3d": dp_out}
     if os.path.exists(res_out):
         pack_rep["assets/bin/Data/resources.resource"] = res_out

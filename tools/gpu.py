@@ -53,7 +53,7 @@ HW_KIND = {
     "Watermelon":   "gpu",
     "Dragon":       "gpu",
     "Mango":        "gpu",
-    "Orange":       "gpu",
+    "Orange":       "aichip",
     "Passionfruit": "sam",
     "Lemon":        "cpu",
     "AppleGreen":   "cpu",
@@ -62,7 +62,7 @@ HW_KIND = {
     "Pineapple":    "ram",
     "Strawberry":   "ram",
     "Plum":         "ssd",
-    "Kiwifruit":    "ssd",
+    "Kiwifruit":    "keyboard",
     "Lime":         "sbc",
     "Coconut":      "psu",
     "AppleRed":     "cooler",
@@ -79,6 +79,8 @@ HW_RATIO = {
     "psu":    (0.86, 0.76, 0.42),
     "sbc":    (0.92, 0.62, 0.14),
     "sam":    (0.84, 0.84, 0.26),
+    "aichip": (0.86, 0.86, 0.16),
+    "keyboard": (1.18, 0.42, 0.14),
 }
 
 # regions inside a slot (x0, y0, x1, y1), image coordinates
@@ -590,6 +592,75 @@ def paint_sbc_slot(scheme, rng):
     return im.resize((SLOT, SLOT), Image.LANCZOS)
 
 
+def paint_aichip_slot(scheme, rng):
+    """OpenAI / Neural AI Core Chip: dark emerald substrate, glowing hexagonal AI core."""
+    W = SLOT * S
+    im = Image.new("RGB", (W, W), (12, 22, 30))
+    d = ImageDraw.Draw(im)
+
+    def box(r):
+        return tuple(v * S for v in r)
+
+    for reg in (R_FRONT, R_BACK):
+        x0, y0, x1, y1 = box(reg)
+        d.rectangle((x0, y0, x1, y1), fill=(16, 28, 36), outline=(16, 163, 127), width=4)
+        cx, cy = (x0 + x1) // 2, (y0 + y1) // 2
+        for dx in (-140, -90, 90, 140):
+            d.line((cx + dx, y0 + 14, cx + dx // 2, cy), fill=(24, 110, 88), width=4)
+            d.line((cx + dx, y1 - 14, cx + dx // 2, cy), fill=(24, 110, 88), width=4)
+        rad = (y1 - y0) * 0.36
+        d.regular_polygon((cx, cy, rad), n_sides=6, fill=(16, 163, 127), outline=(220, 255, 240), width=4)
+        d.regular_polygon((cx, cy, rad * 0.52), n_sides=6, fill=(12, 24, 32), outline=(80, 245, 200), width=3)
+
+    x0, y0, x1, y1 = box(R_CUT)
+    d.rectangle((x0, y0, x1, y1), fill=(12, 24, 32))
+    d.rectangle((x0 + 20, y0 + 40, x1 - 20, y1 - 40), fill=(16, 163, 127), outline=(200, 255, 240), width=4)
+
+    for reg in (R_TOP, R_BOTTOM, R_BRACKET, R_VENT):
+        x0, y0, x1, y1 = box(reg)
+        d.rectangle((x0, y0, x1, y1), fill=(16, 163, 127))
+    return im.resize((SLOT, SLOT), Image.LANCZOS)
+
+
+def paint_keyboard_slot(scheme, rng):
+    """Mechanical RGB Keyboard: aluminum deck, keycap rows, rainbow underglow."""
+    shroud, accent, pcb = scheme
+    W = SLOT * S
+    im = Image.new("RGB", (W, W), (22, 24, 30))
+    d = ImageDraw.Draw(im)
+
+    def box(r):
+        return tuple(v * S for v in r)
+
+    x0, y0, x1, y1 = box(R_FRONT)
+    d.rectangle((x0, y0, x1, y1), fill=(32, 34, 42), outline=accent, width=4)
+    rows = 4
+    kw, kh = 28, 30
+    for r in range(rows):
+        ky = y0 + 22 + r * 40
+        for kx in range(x0 + 24, x1 - 36, 36):
+            t = (kx - x0) / max(1, (x1 - x0))
+            col = tuple(int(127 + 127 * math.sin(math.tau * (t + k / 3))) for k in range(3))
+            d.rectangle((kx, ky, kx + kw, ky + kh), fill=(48, 50, 58), outline=col, width=2)
+
+    x0, y0, x1, y1 = box(R_BACK)
+    d.rectangle((x0, y0, x1, y1), fill=(26, 28, 34))
+    d.rectangle((x0 + 140, y0 + 30, x1 - 140, y1 - 30), fill=(180, 184, 192))
+
+    x0, y0, x1, y1 = box(R_CUT)
+    d.rectangle((x0, y0, x1, y1), fill=(32, 34, 42))
+    d.rectangle((x0, y0 + 48, x1, y1 - 48), fill=pcb)
+
+    for reg in (R_TOP, R_BOTTOM, R_BRACKET, R_VENT):
+        x0, y0, x1, y1 = box(reg)
+        d.rectangle((x0, y0, x1, y1), fill=(28, 30, 36))
+        for x in range(x0 + 4, x1 - 4):
+            t = (x - x0) / max(1, (x1 - x0))
+            c = tuple(int(127 + 127 * math.sin(math.tau * (t + k / 3))) for k in range(3))
+            d.line((x, y0 + 10, x, y1 - 10), fill=c)
+    return im.resize((SLOT, SLOT), Image.LANCZOS)
+
+
 PAINTERS = {
     "gpu": paint_slot,
     "cpu": paint_cpu_slot,
@@ -600,6 +671,8 @@ PAINTERS = {
     "psu": paint_psu_slot,
     "sbc": paint_sbc_slot,
     "sam": paint_sam_slot,
+    "aichip": paint_aichip_slot,
+    "keyboard": paint_keyboard_slot,
 }
 
 

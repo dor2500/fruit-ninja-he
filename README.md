@@ -56,7 +56,9 @@ Environment variables:
 
 - During the winter seasonal event, the menu logo is an image the server sends, so the original logo appears there.
 - Themed fruits (Bluey, PAC-MAN, event fruits) stay fruits.
-- The app icon was not changed.
+- Custom Sam Altman + Katana adaptive launcher icon (`tools/rebrand.py`).
+- 15 in-game Hebrew TTS voice lines for combos, criticals, start, and game over (`tools/ttspatch.py`).
+- Pro unlocks & No-Ads / clean menu patches (`tools/propatch.py`).
 
 ## Screenshots
 
