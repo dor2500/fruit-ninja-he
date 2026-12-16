@@ -21,7 +21,8 @@ import ttspatch
 import gpu
 import rebrand
 import universal
-UNIVERSAL_NAME = "SamAltmanNinja.apk"
+MODE = os.environ.get("MODE", "3D").upper()
+UNIVERSAL_NAME = "SamAltmanNinja-2D.apk" if MODE == "2D" else "SamAltmanNinja.apk"
 REBRAND = os.environ.get("REBRAND", "1") == "1"
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -119,8 +120,8 @@ def patch_pack(datapack_in, datapack_out, res_in=None, res_out=None):
             done.add(o.path_id)
     assert done == {MAIN_ID, EVENTS_ID, ARABIC_FONT_ID}, done
     if os.environ.get("GPU", "1") == "1":
-        print("fruits -> graphics cards...")
-        assert gpu.apply(env) > 40
+        print(f"fruits -> hardware ({MODE} mode)...")
+        assert gpu.apply(env, mode=MODE) > 40
     if REBRAND:
         print("rebrand: logo...")
         assert rebrand.apply_logos(env) == 3

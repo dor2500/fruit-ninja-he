@@ -56,11 +56,11 @@ HW_KIND = {
     "Orange":       "aichip",
     "Passionfruit": "sam",
     "Lemon":        "cpu",
-    "AppleGreen":   "cpu",
-    "Peach":        "cpu",
+    "AppleGreen":   "phone",
+    "Peach":        "vr",
     "Banana":       "ram",
-    "Pineapple":    "ram",
-    "Strawberry":   "ram",
+    "Pineapple":    "server",
+    "Strawberry":   "mouse",
     "Plum":         "ssd",
     "Kiwifruit":    "keyboard",
     "Lime":         "sbc",
@@ -70,17 +70,21 @@ HW_KIND = {
 }
 
 HW_RATIO = {
-    "gpu":    (1.00, 0.46, 0.20),
-    "cpu":    (0.76, 0.76, 0.14),
-    "ram":    (1.15, 0.30, 0.09),
-    "ssd":    (1.05, 0.28, 0.08),
-    "cooler": (0.82, 0.82, 0.24),
-    "mobo":   (0.88, 0.84, 0.16),
-    "psu":    (0.86, 0.76, 0.42),
-    "sbc":    (0.92, 0.62, 0.14),
-    "sam":    (0.84, 0.84, 0.26),
-    "aichip": (0.86, 0.86, 0.16),
+    "gpu":      (1.00, 0.46, 0.20),
+    "cpu":      (0.76, 0.76, 0.14),
+    "ram":      (1.15, 0.30, 0.09),
+    "ssd":      (1.05, 0.28, 0.08),
+    "cooler":   (0.82, 0.82, 0.24),
+    "mobo":     (0.88, 0.84, 0.16),
+    "psu":      (0.86, 0.76, 0.42),
+    "sbc":      (0.92, 0.62, 0.14),
+    "sam":      (0.84, 0.84, 0.26),
+    "aichip":   (0.86, 0.86, 0.16),
     "keyboard": (1.18, 0.42, 0.14),
+    "mouse":    (0.82, 0.48, 0.24),
+    "phone":    (1.02, 0.52, 0.07),
+    "vr":       (0.94, 0.54, 0.36),
+    "server":   (1.20, 0.38, 0.22),
 }
 
 # regions inside a slot (x0, y0, x1, y1), image coordinates
@@ -661,6 +665,134 @@ def paint_keyboard_slot(scheme, rng):
     return im.resize((SLOT, SLOT), Image.LANCZOS)
 
 
+def paint_mouse_slot(scheme, rng):
+    """Wireless RGB Gaming Mouse: matte shell, glowing scroll wheel, optical sensor back."""
+    shroud, accent, pcb = scheme
+    W = SLOT * S
+    im = Image.new("RGB", (W, W), (18, 20, 26))
+    d = ImageDraw.Draw(im)
+
+    def box(r):
+        return tuple(v * S for v in r)
+
+    x0, y0, x1, y1 = box(R_FRONT)
+    d.rectangle((x0, y0, x1, y1), fill=(26, 28, 34))
+    d.rounded_rectangle((x0 + 36, y0 + 16, x1 - 36, y1 - 16), radius=54, fill=shroud, outline=accent, width=5)
+    # Left/right click split + RGB scroll wheel
+    d.line((x0 + 180, y0 + 16, x0 + 180, y1 - 16), fill=(18, 18, 22), width=5)
+    d.rounded_rectangle((x0 + 82, (y0 + y1) // 2 - 14, x0 + 148, (y0 + y1) // 2 + 14), radius=10, fill=accent)
+
+    x0, y0, x1, y1 = box(R_BACK)
+    d.rectangle((x0, y0, x1, y1), fill=(22, 24, 30))
+    cx, cy = (x0 + x1) // 2, (y0 + y1) // 2
+    d.ellipse((cx - 22, cy - 22, cx + 22, cy + 22), fill=(230, 40, 50), outline=(120, 124, 132), width=3)
+
+    x0, y0, x1, y1 = box(R_CUT)
+    d.rectangle((x0, y0, x1, y1), fill=shroud)
+    d.rectangle((x0 + 24, y0 + 36, x1 - 24, y1 - 36), fill=pcb)
+
+    for reg in (R_TOP, R_BOTTOM, R_BRACKET, R_VENT):
+        x0, y0, x1, y1 = box(reg)
+        d.rectangle((x0, y0, x1, y1), fill=shroud)
+        d.rectangle((x0 + 10, y0 + 12, x1 - 10, y1 - 12), fill=accent)
+    return im.resize((SLOT, SLOT), Image.LANCZOS)
+
+
+def paint_phone_slot(scheme, rng):
+    """AI Smartphone: edge-to-edge OLED with AI waveform front, triple-cam island back."""
+    shroud, accent, pcb = scheme
+    W = SLOT * S
+    im = Image.new("RGB", (W, W), (16, 18, 24))
+    d = ImageDraw.Draw(im)
+
+    def box(r):
+        return tuple(v * S for v in r)
+
+    x0, y0, x1, y1 = box(R_FRONT)
+    d.rounded_rectangle((x0 + 8, y0 + 8, x1 - 8, y1 - 8), radius=24, fill=(12, 18, 30), outline=(190, 195, 205), width=4)
+    cy = (y0 + y1) // 2
+    for x in range(x0 + 32, x1 - 32, 12):
+        amp = int(42 * abs(math.sin((x - x0) * 0.04))) + 10
+        d.line((x, cy - amp, x, cy + amp), fill=accent, width=6)
+
+    x0, y0, x1, y1 = box(R_BACK)
+    d.rectangle((x0, y0, x1, y1), fill=shroud)
+    d.rounded_rectangle((x0 + 20, y0 + 16, x0 + 116, y1 - 16), radius=16, fill=(22, 24, 28), outline=(160, 165, 172), width=3)
+    for lx, ly in ((x0 + 48, y0 + 38), (x0 + 48, y1 - 38), (x0 + 88, (y0 + y1) // 2)):
+        d.ellipse((lx - 14, ly - 14, lx + 14, ly + 14), fill=(35, 65, 110), outline=(200, 205, 215), width=2)
+
+    x0, y0, x1, y1 = box(R_CUT)
+    d.rectangle((x0, y0, x1, y1), fill=(24, 26, 32))
+    d.rectangle((x0 + 16, y0 + 40, x1 - 16, y1 - 40), fill=(40, 140, 110))
+
+    for reg in (R_TOP, R_BOTTOM, R_BRACKET, R_VENT):
+        x0, y0, x1, y1 = box(reg)
+        d.rectangle((x0, y0, x1, y1), fill=(185, 190, 198))
+    return im.resize((SLOT, SLOT), Image.LANCZOS)
+
+
+def paint_vr_slot(scheme, rng):
+    """VR / Spatial Headset: curved glass visor, dual cyan lenses inside."""
+    shroud, accent, pcb = scheme
+    W = SLOT * S
+    im = Image.new("RGB", (W, W), (18, 20, 28))
+    d = ImageDraw.Draw(im)
+
+    def box(r):
+        return tuple(v * S for v in r)
+
+    x0, y0, x1, y1 = box(R_FRONT)
+    d.rounded_rectangle((x0 + 16, y0 + 14, x1 - 16, y1 - 14), radius=42, fill=(22, 28, 42), outline=(210, 215, 225), width=5)
+    for lx in (x0 + 150, x1 - 150):
+        d.ellipse((lx - 54, (y0 + y1) // 2 - 44, lx + 54, (y0 + y1) // 2 + 44), fill=(24, 165, 210), outline=accent, width=4)
+
+    x0, y0, x1, y1 = box(R_BACK)
+    d.rectangle((x0, y0, x1, y1), fill=(32, 34, 42))
+    for lx in (x0 + 150, x1 - 150):
+        d.ellipse((lx - 42, (y0 + y1) // 2 - 36, lx + 42, (y0 + y1) // 2 + 36), fill=(70, 200, 240), outline=(220, 225, 230), width=4)
+
+    x0, y0, x1, y1 = box(R_CUT)
+    d.rectangle((x0, y0, x1, y1), fill=(32, 34, 42))
+    d.rectangle((x0 + 20, y0 + 36, x1 - 20, y1 - 36), fill=pcb)
+
+    for reg in (R_TOP, R_BOTTOM, R_BRACKET, R_VENT):
+        x0, y0, x1, y1 = box(reg)
+        d.rectangle((x0, y0, x1, y1), fill=(210, 215, 225))
+    return im.resize((SLOT, SLOT), Image.LANCZOS)
+
+
+def paint_server_slot(scheme, rng):
+    """1U AI Datacenter Server Blade: drive bays, emerald status LEDs, dual SFP+ ports."""
+    shroud, accent, pcb = scheme
+    W = SLOT * S
+    im = Image.new("RGB", (W, W), (18, 22, 28))
+    d = ImageDraw.Draw(im)
+
+    def box(r):
+        return tuple(v * S for v in r)
+
+    x0, y0, x1, y1 = box(R_FRONT)
+    d.rectangle((x0, y0, x1, y1), fill=(34, 38, 46), outline=(140, 148, 160), width=4)
+    for i in range(6):
+        bx = x0 + 18 + i * 76
+        d.rectangle((bx, y0 + 20, bx + 64, y1 - 20), fill=(20, 22, 26), outline=(80, 86, 96), width=2)
+        d.rectangle((bx + 8, y0 + 28, bx + 26, y0 + 38), fill=(16, 220, 140) if i % 2 == 0 else (60, 180, 255))
+
+    x0, y0, x1, y1 = box(R_BACK)
+    d.rectangle((x0, y0, x1, y1), fill=(28, 32, 38))
+    for rx in range(x0 + 28, x1 - 28, 40):
+        d.rectangle((rx, y0 + 20, rx + 26, y1 - 20), fill=(18, 20, 24), outline=accent, width=2)
+
+    x0, y0, x1, y1 = box(R_CUT)
+    d.rectangle((x0, y0, x1, y1), fill=(30, 34, 40))
+    d.rectangle((x0 + 12, y0 + 48, x1 - 12, y1 - 48), fill=(20, 110, 65))
+
+    for reg in (R_TOP, R_BOTTOM, R_BRACKET, R_VENT):
+        x0, y0, x1, y1 = box(reg)
+        d.rectangle((x0, y0, x1, y1), fill=(38, 42, 50))
+    return im.resize((SLOT, SLOT), Image.LANCZOS)
+
+
 PAINTERS = {
     "gpu": paint_slot,
     "cpu": paint_cpu_slot,
@@ -673,6 +805,10 @@ PAINTERS = {
     "sam": paint_sam_slot,
     "aichip": paint_aichip_slot,
     "keyboard": paint_keyboard_slot,
+    "mouse": paint_mouse_slot,
+    "phone": paint_phone_slot,
+    "vr": paint_vr_slot,
+    "server": paint_server_slot,
 }
 
 
@@ -864,7 +1000,7 @@ def nearest_colors(src_v, src_c, dst_v):
     return src_c[d.argmin(1)]
 
 
-def apply(env, log=print):
+def apply(env, log=print, mode="3D"):
     objs = [o for o in env.objects if o.type.name == "Mesh"]
     groups = {}
     for o in objs:
@@ -890,6 +1026,24 @@ def apply(env, log=print):
             st.save()
             sam_count += 1
     log(f"  Sam Altman Sensei portraits replaced: {sam_count}")
+
+    # Replace leaderboard rival avatars with AI model badges (GPT-5, Claude, Gemini)
+    rival_colors = {
+        "AvatarKatsuro": ((16, 163, 127), 6),  # GPT-5 emerald hex
+        "AvatarMari":    ((218, 119, 86), 8),  # Claude warm coral spark
+        "AvatarRinjin":  ((66, 133, 244), 4),  # Gemini blue star
+    }
+    for o in env.objects:
+        if o.type.name == "Texture2D" and o.peek_name() in rival_colors:
+            rt = o.read()
+            rw, rh = rt.m_Width, rt.m_Height
+            col, sides = rival_colors[o.peek_name()]
+            rim = Image.new("RGBA", (rw, rh), (16, 20, 30, 255))
+            rd = ImageDraw.Draw(rim)
+            rd.regular_polygon((rw // 2, rh // 2, min(rw, rh) * 0.38), n_sides=sides, fill=col + (255,), outline=(255, 255, 255, 255), width=max(2, rw // 32))
+            rt.set_image(rim, target_format=rt.m_TextureFormat, mipmap_count=rt.m_MipCount)
+            rt.save()
+    log("  AI rival avatars replaced")
 
     # Replace Bomb texture with Rogue AI / Bug Virus eye
     for o in env.objects:
@@ -970,6 +1124,8 @@ def apply(env, log=print):
         e = sorted(ext)
         L = 2.2 * math.sqrt(e[2] * e[1])  # long fruits (banana) get a moderate card
         ra, rb, rc = HW_RATIO[HW_KIND.get(fruit, "gpu")]
+        if str(mode).upper() == "2D":
+            rc = 0.015  # ultra-thin flat 2D arcade card mode
         size = [0.0, 0.0, 0.0]
         size[a], size[b], size[c] = L * ra, L * rb, L * rc
         clo = center - np.array(size) / 2
